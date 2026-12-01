@@ -151,9 +151,11 @@ Skip this section if the project is local only.
   network access and real model calls unless the project defines a
   separate external test suite. Configure pytest's importlib mode before
   relying on duplicate test filenames; it is not enabled by the template.
-- Code style: ruff, line length 79. Comments and docstrings must wrap at 79 characters; rewrap the text instead of
-  shortening its meaning. This is enforced by ruff (E501, W505) and a PostToolUse hook
-  (`.claude/hooks/check_line_length.py`); fix any hook violation before continuing.
+- Code style: ruff, line length 79. Comments and docstrings must wrap at 79 characters, counting the indentation,
+  the `#` and the quotes; rewrap the text instead of shortening its meaning. Always use triple quotes for docstrings.
+  Indent an Args-style continuation one extra level. A PostToolUse hook (`.claude/hooks/post_edit.sh`) rewraps
+  docstrings and standalone `#` comments with `.claude/hooks/wrap_comments.py`, then checks with ruff (E501, W505).
+  Fix any hook violation before continuing. The hook runs only on Claude's edits, not on an editor save.
 - Experiment tracking defaults to Weights & Biases (`--real` turns it on, otherwise it is `disabled`). TODO: if this
   project uses a different tracker, or none, say so here and update `src/ggl/utils/wandb.py` and the `cli/` scripts.
 - Before tuning hyperparameters or writing sweep/tuning scripts, read `docs/hyperparameter_tuning.md`.
