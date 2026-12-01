@@ -1,12 +1,27 @@
 {
   "hooks": {
-    "PostToolUse": [
+    "PreToolUse": [
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Bash|exec_command|shell_command|shell",
         "hooks": [
           {
             "type": "command",
-            "command": "'C:\\Users\\Mike\\vscode\\ggl-project\\.codex\\hooks\\ruff-format.sh'"
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/pre_commit_check.py\"",
+            "commandWindows": "powershell -NoProfile -Command \"& python ((git rev-parse --show-toplevel) + '/.codex/hooks/pre_commit_check.py'); exit $LASTEXITCODE\"",
+            "statusMessage": "Checking Ruff before git commit"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/post_edit.py\"",
+            "commandWindows": "powershell -NoProfile -Command \"& python ((git rev-parse --show-toplevel) + '/.codex/hooks/post_edit.py'); exit $LASTEXITCODE\"",
+            "statusMessage": "Formatting Python, wrapping comments and checking line lengths"
           }
         ]
       }

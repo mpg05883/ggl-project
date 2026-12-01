@@ -1,48 +1,53 @@
 """PostToolUse hook: fail when an edited Python file breaks the 79-char limit.
 
-Claude Code passes the tool call as JSON on stdin. Exit code 2 sends the
-ruff output back to Claude so it can fix the violations in the same turn.
+Codex passes the tool call as JSON on stdin. Exit code 2 sends the
+Ruff output back to Codex so it can fix violations in the same turn.
 Anything unexpected (bad input, no ruff) only warns, so edits are never
 blocked by a broken hook.
 """
 
 import json
-import shutil
 import subprocess
 import sys
-from pathlib import Path
+
+from ruff_format import PROJECT_ROOT, edited_paths, ruff_prefix
 
 RULES = "E501,W505"
 
 
 def main() -> int:
     try:
-        payload = json.load(sys.stdin)
-        file_path = (payload.get("tool_input") or {}).get("file_path")
-    except (json.JSONDecodeError, AttributeError) as exc:
+        paths = edited_paths(json.load(sys.stdin))
+    except (ValueError, AttributeError, TypeError, OSError) as exc:
         print(
             f"check_line_length: ignoring malformed input: {exc}",
             file=sys.stderr,
         )
         return 0
 
-    if not file_path or not file_path.endswith(".py"):
-        return 0
-    path = Path(file_path)
-    if not path.is_file():
+    if not paths:
         return 0
 
-    if shutil.which("uv"):
-        cmd = ["uv", "run", "ruff", "check"]
-    elif shutil.which("ruff"):
-        cmd = ["ruff", "check"]
-    else:
+    ruff = ruff_prefix()
+    if ruff is None:
         print("check_line_length: ruff not found, skipping", file=sys.stderr)
         return 0
-    cmd += ["--select", RULES, str(path)]
+    cmd = [
+        *ruff,
+        "check",
+        "--select",
+        RULES,
+        "--line-length",
+        "79",
+        "--config",
+        "lint.pycodestyle.max-doc-length=79",
+        *map(str, paths),
+    ]
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(
+            cmd, cwd=PROJECT_ROOT, capture_output=True, text=True, check=False
+        )
     except OSError as exc:
         print(f"check_line_length: could not run ruff: {exc}", file=sys.stderr)
         return 0
@@ -58,7 +63,7 @@ def main() -> int:
         )
         return 0
     print(
-        f"Line-length violations in {path} "
+        f"Line-length violations in {', '.join(map(str, paths))} "
         f"(limit 79; rewrap, don't shorten):\n{output}",
         file=sys.stderr,
     )

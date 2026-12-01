@@ -90,6 +90,68 @@ Complete any provider or account setup on first use. A successful hook
 test verifies the generated context; automatic
 skill activation must be checked in a new session.
 
+### Codex pre-commit check
+
+The project registers a `PreToolUse` hook in `.codex/hooks.json`.
+Before Codex runs a shell command containing `git commit`, the hook runs
+the CI Ruff checks from the repository root:
+
+```bash
+ruff check
+ruff format --check src tests cli experiments
+```
+
+The hook uses the project virtual environment when available, then
+`uv run --no-sync ruff`, then Ruff on `PATH`. It does not install
+dependencies. Failed checks block the command with exit code 2 and show
+the errors to Codex. Missing Ruff or a hook launch error only warns,
+matching the Claude hook's behavior. This checks working files, as CI
+does, rather than a snapshot of staged files. It does not create a Git
+hook for commits outside Codex.
+
+In the desktop app, open Settings > Hooks (or `/hooks` in the CLI).
+Review and trust the
+"Checking Ruff before git commit" hook before using it. The command
+supports Windows PowerShell and macOS/Linux shells and resolves the
+script from the Git root when the chat starts in a subdirectory.
+
+To test without making a commit, run this from the repository root in
+PowerShell after `uv sync`:
+
+```powershell
+'{"tool_input":{"command":"git commit --dry-run"}}' | python .codex/hooks/pre_commit_check.py
+$LASTEXITCODE
+```
+
+Expect exit code `0` when both Ruff checks pass. Existing lint or format
+errors produce `Commit blocked` and exit code `2`. The input command is
+inspected but never executed by this test.
+
+### Codex Python formatter
+
+The `PostToolUse` hook runs `.codex/hooks/post_edit.py` after file edits.
+It runs `ruff_format.py`, `wrap_comments.py`, then `check_line_length.py`,
+in order. The Codex wrapper reuses the repository's wrapping engine at
+`.claude/hooks/wrap_comments.py`. No Claude installation is needed.
+It automatically wraps standalone comments and docstrings to 79 characters.
+Code examples, tables, pragmas, inline comments, and long tokens stay intact.
+The checker reports remaining lines over 79 characters with Ruff E501 and
+W505, including comments and docstrings. Exit code 2 returns the violations
+to Codex for correction. It does not undo the completed edit. Ruff keeps
+its standard exceptions, such as individual words and URLs it cannot wrap.
+It handles `file_path` inputs and Codex `apply_patch` destinations. It
+formats existing Python files inside the checkout, excluding root `data/`.
+The launcher resolves the script from the Git root, including when the
+chat starts in a subdirectory. Windows uses PowerShell and `python`.
+Linux and macOS use the shell and `python3`. Neither launcher contains a
+machine-specific path or requires Bash or jq on Windows.
+
+Run `uv sync` on each machine first. The formatter uses the project Ruff,
+then `uv run --no-sync ruff`, then Ruff on `PATH`. Formatter errors warn
+without blocking edits. Review and trust
+"Formatting Python, wrapping comments and checking line lengths"
+in Settings > Hooks after changing the hook or copying it to a server.
+
 [find-skills]: https://github.com/vercel-labs/skills/tree/main/skills/find-skills
 [superpowers]: https://github.com/obra/superpowers
 [claude-mem]: https://github.com/thedotmack/claude-mem
