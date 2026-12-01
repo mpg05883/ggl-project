@@ -45,6 +45,9 @@ also_copy = ["tests/", "cli/", "experiments/", "pyproject.toml"]
 
 [tool.ruff]
 line-length = 79
+# Skip only the repo-root data/ directory. A bare "data" would also skip
+# any nested data/ folder, such as src/ggl/data/.
+extend-exclude = ["./data"]
 
 [tool.ruff.lint]
 # Ruff's defaults plus E501 (line length) and W505 (comment/docstring length).
