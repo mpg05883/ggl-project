@@ -1,6 +1,7 @@
 ---
 name: "source-command-init-project"
 description: Initialize a project from this template, rename "ggl", and set up Codecov coverage uploads.
+disable-model-invocation: true
 ---
 
 # source-command-init-project
@@ -9,7 +10,7 @@ Use this skill when the user asks to run the migrated source command `init-proje
 
 ## Command Template
 
-Initialize this project from the template. Run once. Do not read anything in `notes/discussions/`. Do not commit.
+Initialize this project from the template. Run once. Do not read anything in `notes/meetings/`. Do not commit.
 
 "Machinery lines" in `AGENTS.md` are the two lines that point to this command: the sentence under the title that
 starts "If this file still contains `TODO:` placeholders" and the `TODO: run /init-project ...` line in the
@@ -72,7 +73,9 @@ Project overview. They do not count as TODOs to fill in.
      guide describes. Pass it with `--codecov-badge-url` when available.
      If the remote or badge access is unavailable, report what is pending.
 
-7. Ask the user for authorization to change repository settings. If they agree, apply the `main` ruleset with
+7. Ask the user for authorization to change repository settings. If they agree, enable squash/auto-merge and
+   auto-delete branches with `gh repo edit --enable-auto-merge --enable-squash-merge --delete-branch-on-merge`, and
+   apply the `main` ruleset with
    `gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/protect-main.json`. Resolve OWNER/REPO as
    in step 6. Report the ruleset id, or the exact error. If they decline, or the plan does not support rulesets, say
    so and point to "One-time GitHub setup" in `README.md`.
@@ -83,7 +86,8 @@ Project overview. They do not count as TODOs to fill in.
 
 10. Cleanup, in two parts:
    - Always: remove from `README.md` the `[!IMPORTANT]` callout under the title and the whole "Starting a New Project"
-     section (through the line before the next `##` heading). Delete the example experiment folders
+     section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py` once
+     `init_readme_badges.py` has been run in step 6. Delete the example experiment folders
      (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
    - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete the invoked init skill/command file
      (`.agents/skills/source-command-init-project/SKILL.md` and `.claude/commands/init-project.md`) and

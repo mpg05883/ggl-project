@@ -17,8 +17,8 @@ from the code.
 - Root `data/` directory: You may add new files (e.g., new datasets). Never modify existing files in `data/`.
   Only delete files in `data/` when the user explicitly asks.
 - Only launch expensive GPU runs or large job arrays when the user explicitly asks.
-- Do NOT read files in `notes/discussions/` unless explicitly requested (private meeting notes). The rest of `notes/`
-  is shared context and fine to read.
+- Do NOT read files in `notes/meetings/` unless explicitly requested (private meeting notes). The rest of `notes/`
+  is shared context and fine to read (`notes/paper/` holds curated results, tables, and figures for the final paper).
 
 ## Environment
 
@@ -74,9 +74,9 @@ from the code.
   (`<user>/exp/lora-rank-sweep`).
 - Keep `main` runnable. Change it only through a PR whose `ci` check passes, using a squash merge. Never push directly
   to `main`, and never push to a branch after its PR merges.
-- `exp/` branches: create from `main` naming the question or variable (`exp/lora-rank-sweep`, not outcome). Scaffold
-  and dev run go in `exp/<name>`. Results go in a new `exp/<name>-results` branch from current `main` (record the
-  launch commit in the experiment README). Tag dead ends as `archive/exp/<name>` instead of merging.
+- `exp/` branches: create from `main` naming the question or variable (`exp/lora-rank-sweep`, not outcome). Keep
+  scaffold, dev run, and results on `exp/<name>` and record the launch commit in the experiment README (only open a
+  follow-up branch if `exp/<name>` already merged). Tag dead ends as `archive/exp/<name>` instead of merging.
 - Launch long-running real jobs from a clean, committed checkout (on `main` or the experiment's branch) and never edit
   files or switch branches there while jobs are queued or running. Develop concurrently in separate worktrees
   (`<project>-wt/`). Obtain authorization before changing GitHub repository settings.
