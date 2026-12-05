@@ -2,7 +2,9 @@
 
 ## Subdirectories
 
+- **meetings/** — Private meeting notes, off-limits to AI agents unless explicitly requested.
 - **other/** — Anything that doesn't fit the above categories.
+- **paper/** — Curated results, tables, and figures meant for the final research paper.
 - **read/** — Summaries of papers, written by Claude for reference.
 - **writeups/** — Project formulations, reports, and planning documents.
 

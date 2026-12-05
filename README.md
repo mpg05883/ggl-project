@@ -186,7 +186,7 @@ uv run pytest
 ```
 
 Don't run heavy compute on login nodes. Always do a dev run before `--real`. The `data/` directory is gitignored and
-read-only; `cli/utils/download_dataset.sh` populates it.
+read-only; `cli/utils/download_data.sh` populates it.
 For long-running real jobs, use the validated launch checkout described
 in [Git Workflow](#git-workflow).
 
