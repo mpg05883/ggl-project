@@ -268,7 +268,7 @@ their entries in `experiments/README.md`) once you have your own experiments.
 
 Branches are named `<type>/<short-description>`: lowercase, hyphen-separated, 2-4 words. Don't put dates or run IDs in
 branch names; those belong in commit messages, tags, or your experiment tracker. In multi-person repos, prefix your name
-(`mike/exp/lora-rank-sweep`); skip the prefix for solo projects.
+(`<user>/exp/lora-rank-sweep`); skip the prefix for solo projects.
 
 | Type | Use for |
 |------|---------|
@@ -319,22 +319,20 @@ Projects without those jobs can use the PR workflow without a launch
 checkout. A checkout is a directory containing one version of the code.
 A worktree is another checkout that shares the same Git repository.
 
-1. **Validate the merged commit.** Run a small dev check with tracking
+1. **Validate the committed code.** Run a small dev check with tracking
    disabled against the real inputs and services used by the changed
    code. A synthetic example alone does not validate real-data behavior.
    Record the commit and the validation command in the experiment README.
-2. **Mark the validated commit with `stable`.** The tag identifies a
-   commit on `main` that passes the real-data dev check. Move this shared
-   tag only with user authorization. Keep the existing tag if validation
-   fails; fix the code through a new PR.
-3. **Launch real jobs from a dedicated checkout at `stable`.** Keep its
-   source files unchanged. Record the tag's commit hash with each run.
-   Confirm with the user before a `--real` run that enables tracking.
-4. **Develop in separate worktrees.** Use one worktree per active branch,
+2. **Launch real jobs from a clean, committed checkout (on `main` or the
+   experiment's branch).** Never edit files or switch branches in a
+   checkout while jobs are queued or running. Record the commit hash with
+   each run, and confirm with the user before launching expensive GPU runs
+   or large job arrays (`--real`).
+3. **Develop in separate worktrees.** Use one worktree per active branch,
    for example under a sibling `<project>-wt/` directory. Follow the
    project's data and environment setup instructions for each worktree.
    Gitignored `data/` and `.env` do not appear in a new worktree.
-5. **Preserve results before removing a worktree.** Run
+4. **Preserve results before removing a worktree.** Run
    `git status --ignored` inside the target worktree. Check for outputs,
    logs, checkpoints, and untracked files. Do not force removal while
    files that must be retained remain there.
@@ -344,9 +342,10 @@ A worktree is another checkout that shares the same Git repository.
 1. **Create `exp/<name>` from `main`.** Name the question or variable,
    such as `exp/lora-rank-sweep`. Keep dates in experiment folder names.
    Scaffold the experiment and get a clean dev run before the PR merges.
-2. **Run the merged experiment.** For long-running real jobs, validate
-   the merged commit, update `stable` with authorization, and launch from
-   the dedicated checkout. Obtain approval before tracked real runs.
+2. **Run the experiment.** For long-running real jobs, validate the
+   committed code (on `main` or `exp/<name>`) with real inputs and launch
+   from a clean, unchanged checkout. Obtain approval before expensive GPU
+   runs or large job arrays (`--real`).
 3. **Create `exp/<name>-results` from current `main`.** Add the results
    notebook and the README's Results and Observations sections in a new
    PR. Do not reuse the merged experiment branch.
@@ -429,10 +428,10 @@ Claude Code reads automatically.
 
 4. **Real run.** Once the dev run is clean:
 
-   Merge the experiment PR after CI passes. For long-running jobs,
-   validate the merged commit with real inputs, obtain authorization to
-   update `stable`, and use the dedicated launch checkout. Confirm the
-   tracked real run with the user before submission.
+   For long-running jobs, validate the committed code (on `main` or
+   `exp/<name>`) with real inputs and launch from a clean, unchanged
+   checkout. Confirm before launching expensive GPU runs or large job
+   arrays (`--real`).
 
    ```bash
    sbatch --job-name=<name> cli/YYYY-MM-DD_<short-name>/run.sh --real
@@ -452,10 +451,8 @@ disable it manually:
 export WANDB_MODE=disabled
 ```
 
-TODO: if this project uses a different tracker, or none, update this section.
-
 For hyperparameter tuning, see [`docs/hyperparameter_tuning.md`](docs/hyperparameter_tuning.md).
 
 ## For AI Agents
 
-Project instructions for Claude Code live in [`AGENTS.md`](AGENTS.md) (imported by `CLAUDE.md`).
+Shared project instructions live in [`AGENTS.md`](AGENTS.md) (`CLAUDE.md` imports it for Claude Code).
