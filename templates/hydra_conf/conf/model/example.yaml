@@ -1,0 +1,5 @@
+name: example # matches the file name
+net:
+  _target_: ggl.models.Example
+  input_dim: 8
+  hidden_dim: 128

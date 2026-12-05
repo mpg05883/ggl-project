@@ -6,7 +6,7 @@ the template repository itself just to configure coverage.
 
 1. Identify the GitHub owner and repository from
    `gh repo view --json nameWithOwner -q .nameWithOwner`, or from the
-   `origin` remote. Use the new repository, not the template or MTBench.
+   `origin` remote. Use the new repository, not the template repo.
    If no GitHub remote exists, leave connection pending until one exists.
 2. Confirm that `pyproject.toml` includes `pytest-cov` in the default dev group
    and `[tool.coverage.run]` targets `src/` with branch coverage enabled.
@@ -38,7 +38,7 @@ the template repository itself just to configure coverage.
    For a private repository, open Codecov **Configuration**, then
    **Badges & Graphs**, and obtain that repository's badge image URL.
    Pass it with `--codecov-badge-url 'https://codecov.io/gh/...'`.
-   This URL can include a badge access token; never reuse MTBench's token
+   This URL can include a badge access token; never reuse another repo's token
    or substitute an upload token. If badge access is unavailable, keep
    the new repository's URL and report the private badge as pending.
 5. After the user publishes the changes and opens a PR to `main`, open

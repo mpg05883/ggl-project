@@ -33,15 +33,11 @@ def test_launcher_formats_from_subdirectory(tmp_path, kind, sample):
     for name in (
         "ruff_format.py",
         "wrap_comments.py",
+        "wrap_comments_engine.py",
         "check_line_length.py",
         "post_edit.py",
     ):
         shutil.copy2(HOOK_PATH.with_name(name), hook_dir / name)
-    engine = project / ".claude/hooks/wrap_comments.py"
-    engine.parent.mkdir(parents=True)
-    shutil.copy2(
-        HOOK_PATH.parents[2] / ".claude/hooks/wrap_comments.py", engine
-    )
     relative = (
         ".venv/Scripts/ruff.exe"
         if sys.platform == "win32"

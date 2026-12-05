@@ -26,7 +26,7 @@ Project overview. They do not count as TODOs to fill in.
    - Batch 2: the data and the main components (which datasets; which models or modules).
    - Batch 3: compute.
      - Which cluster does it run on (projects run locally and on a cluster)?
-   - Batch 4: project-specific gotchas and data-integrity rules (the file already keeps the 4 universal leakage rules always on; ask only for dataset-, model-, or protocol-specific gotchas to add, e.g., "Missing values are stored as -999 instead of NaN in the raw CSVs" or "Timestamps are local time with DST gaps, not UTC") and whether the project needs a `scripts/` directory.
+   - Batch 4: project-specific gotchas and data-integrity rules (the file already keeps the 4 universal leakage rules always on; ask only for dataset-, model-, or protocol-specific gotchas to add, e.g., "Missing values are stored as -999 instead of NaN in the raw CSVs" or "Timestamps are local time with DST gaps, not UTC"), whether the project needs a `scripts/` directory, and whether the project wants a `conf/` directory with Hydra (`hydra-core`) for YAML configs (options: `No — keep argparse only`, `Yes — install hydra-core, scaffold conf/ and docs/config.md`, `Skip / I don't know`).
 
 3. If an answer is skipped or "don't know", leave that TODO in place. Never invent answers or fill in
    plausible-sounding defaults.
@@ -40,6 +40,7 @@ Project overview. They do not count as TODOs to fill in.
    - Compute: always keep the "Cluster rules" section in `AGENTS.md` and write the Compute line as
      "local and <cluster>".
    - Mail: set `#SBATCH --mail-user=` in every `cli/**/run.sh` to the email given.
+   - Config (Hydra): only if the user answered Yes to `conf/` in Batch 4, run `uv add hydra-core`, copy `templates/hydra_conf/conf/` to `conf/`, create `docs/config.md` from `templates/hydra_conf/README.md` plus a Python code block containing `templates/hydra_conf/main.py`, add `conf/` to `Project Structure` in `README.md`, and add a 1-line pointer in `AGENTS.md` under `## Conventions` ("Before adding or modifying configs in `conf/` or writing Hydra entry points, read `docs/config.md` and keep it current when config groups change."). If the user answered No or skipped, do not install `hydra-core` and do not create `conf/` or `docs/config.md`.
 
 5. Rename `ggl` to the project name:
    - Default package name: the GitHub repo's name, lowercased, with spaces replaced by underscores (repo `GIFT Eval`
@@ -86,8 +87,8 @@ Project overview. They do not count as TODOs to fill in.
 
 10. Cleanup, in two parts:
    - Always: remove from `README.md` the `[!IMPORTANT]` callout under the title and the whole "Starting a New Project"
-     section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py` once
-     `init_readme_badges.py` has been run in step 6. Delete the example experiment folders
+     section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py`,
+     `docs/codecov.md`, and `templates/` once steps 4 and 6 are complete. Delete the example experiment folders
      (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
    - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete the invoked init skill/command file
      (`.agents/skills/source-command-init-project/SKILL.md` and `.claude/commands/init-project.md`) and

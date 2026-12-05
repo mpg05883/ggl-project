@@ -1,9 +1,19 @@
 import os
 from argparse import Namespace
 
+from types import SimpleNamespace
+
+import pandas as pd
 import pytest
 
-from ggl.utils.wandb import init_run
+from ggl.utils.wandb import (
+    fetch_runs,
+    init_run,
+    parse_tags,
+    run_history,
+    runs_table,
+    write_csvs,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -96,7 +106,7 @@ class TestInitRunEnabled:
         assert call["name"] == "Ridge"
         assert call["job_type"] == "forecast"
         assert call["group"] == "my-group"
-        assert call["tags"] == ["ml", "fixed_window"]
+        assert call["tags"] == ["ml", "fixed_window", "job:forecast"]
         assert call["notes"] == "a note"
 
     def test_group_defaults_to_the_experiment(self, init_calls):
@@ -168,3 +178,171 @@ class TestInitRunFailure:
         assert run == {"mode": "disabled"}
         assert calls[-1] == {"mode": "disabled"}
         assert os.environ["WANDB_MODE"] == "disabled"
+
+
+class TestInitRunConventions:
+    """Tests for W&B naming and tag conventions in `init_run`."""
+
+    @pytest.mark.parametrize("mode", ["disabled", "online"])
+    def test_rejects_colon_in_run_name(self, init_calls, mode):
+        """Run names containing `:` raise `ValueError`."""
+        with pytest.raises(ValueError, match="cannot contain ':'"):
+            init_run(
+                Namespace(wandb_mode=mode),
+                job_type="tune",
+                name="model:bad",
+            )
+        assert init_calls == []
+
+    def test_does_not_duplicate_job_tag(self, init_calls):
+        """An existing `job:<type>` tag is not appended a second time."""
+        init_run(
+            Namespace(wandb_mode="online"),
+            job_type="tune",
+            name="model-seed0",
+            tags=["model:mlp", "job:tune"],
+        )
+
+        assert init_calls[0]["tags"] == ["model:mlp", "job:tune"]
+
+
+class TestParseTags:
+    """Tests for `parse_tags`."""
+
+    def test_parses_key_value_tags_and_ignores_bare_tags(self):
+        """`key:value` tags are parsed; bare tags and empty inputs are safe."""
+        result = parse_tags(["model:mlp", "lr:1e-3", "note:a:b", "bare_tag"])
+
+        assert result == {"model": "mlp", "lr": "1e-3", "note": "a:b"}
+        assert parse_tags(None) == {}
+        assert parse_tags([]) == {}
+
+
+class TestFetchRuns:
+    """Tests for read-only `fetch_runs`."""
+
+    def test_queries_api_with_expected_filters(self, monkeypatch, tmp_path):
+        """`fetch_runs` reads `.env` and passes `config.experiment` filter."""
+        (tmp_path / ".env").write_text(
+            "WANDB_ENTITY=test-ent\nWANDB_PROJECT=test-proj\n"
+        )
+        recorded: dict = {}
+
+        class FakeApi:
+            def __init__(self, timeout=None):
+                recorded["timeout"] = timeout
+
+            def runs(self, path, filters=None, per_page=None):
+                recorded["path"] = path
+                recorded["filters"] = filters
+                recorded["per_page"] = per_page
+                return ["r1", "r2"]
+
+        monkeypatch.setattr("ggl.utils.wandb.wandb.Api", FakeApi)
+        monkeypatch.setattr(
+            "ggl.utils.wandb.resolve_dotenv_file", lambda: tmp_path / ".env"
+        )
+
+        runs = fetch_runs("2026-01-01_example", job_type="final_eval")
+
+        assert runs == ["r1", "r2"]
+        assert recorded == {
+            "timeout": 60,
+            "path": "test-ent/test-proj",
+            "filters": {
+                "config.experiment": "2026-01-01_example",
+                "jobType": "final_eval",
+                "state": "finished",
+            },
+            "per_page": 200,
+        }
+
+    def test_raises_when_identity_missing(self, monkeypatch, tmp_path):
+        """Missing `WANDB_ENTITY` or `WANDB_PROJECT` raises `ValueError`."""
+        monkeypatch.setattr(
+            "ggl.utils.wandb.resolve_dotenv_file", lambda: tmp_path / ".env"
+        )
+        with pytest.raises(ValueError, match="WANDB_ENTITY"):
+            fetch_runs("2026-01-01_example")
+
+
+class TestRunsTable:
+    """Tests for `runs_table`."""
+
+    def test_flattens_config_and_filters_private_summary(self):
+        """Nested configs are flattened and `_`-prefixed summary keys drop."""
+        fake_run = SimpleNamespace(
+            id="abc123",
+            name="mlp-seed0",
+            group="2026-01-01_example",
+            job_type="final_eval",
+            state="finished",
+            tags=["model:mlp", "job:final_eval"],
+            config={"experiment": "2026-01-01_example", "opt": {"lr": 0.01}},
+            summary={"val_loss": 0.12, "_runtime": 42.0, "_step": 10},
+        )
+
+        df = runs_table([fake_run])
+
+        assert len(df) == 1
+        row = df.iloc[0]
+        assert row["run_id"] == "abc123"
+        assert row["name"] == "mlp-seed0"
+        assert row["opt.lr"] == 0.01
+        assert row["val_loss"] == 0.12
+        assert row["tags"] == "model:mlp,job:final_eval"
+        assert "_runtime" not in df.columns
+        assert "_step" not in df.columns
+
+    def test_empty_runs_returns_empty_dataframe(self):
+        """Passing no runs returns an empty DataFrame."""
+        assert runs_table([]).empty
+
+
+class TestRunHistory:
+    """Tests for `run_history`."""
+
+    def test_outer_merges_metrics_and_skips_missing(self):
+        """Metrics logged on different steps merge; missing keys are
+        skipped."""
+
+        class FakeRun:
+            def history(self, keys):
+                x_col, metric = keys
+                if metric == "train_loss":
+                    return pd.DataFrame(
+                        {x_col: [0, 1], "train_loss": [1.0, 0.5]}
+                    )
+                if metric == "val_loss":
+                    return pd.DataFrame(
+                        {x_col: [1, 2], "val_loss": [0.6, 0.4]}
+                    )
+                return pd.DataFrame()
+
+        df = run_history(
+            FakeRun(),
+            ["train_loss", "val_loss", "missing_metric"],
+            x_key="step",
+        )
+
+        assert list(df.columns) == ["step", "train_loss", "val_loss"]
+        assert list(df["step"]) == [0, 1, 2]
+        assert pd.isna(df.loc[0, "val_loss"])
+        assert pd.isna(df.loc[2, "train_loss"])
+
+
+class TestWriteCsvs:
+    """Tests for `write_csvs`."""
+
+    def test_writes_runs_and_optional_history_csv(self, tmp_path, capsys):
+        """Writes `runs.csv` and `history.csv` and prints row counts."""
+        runs_df = pd.DataFrame([{"run_id": "1", "val_loss": 0.2}])
+        hist_df = pd.DataFrame([{"run_id": "1", "epoch": 0, "loss": 0.5}])
+
+        runs_path, hist_path = write_csvs(tmp_path / "wandb", runs_df, hist_df)
+
+        assert runs_path.exists()
+        assert hist_path is not None and hist_path.exists()
+        out = capsys.readouterr().out
+        assert "Wrote 1 runs to" in out
+        assert "Wrote 1 history rows to" in out

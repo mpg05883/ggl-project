@@ -1,8 +1,8 @@
 """Rewrap docstrings and # comments in Python files to 79 characters.
 
-Claude Code runs this as a PostToolUse hook and passes the tool call as
-JSON on stdin. It can also run by hand on files:
-``python .claude/hooks/wrap_comments.py path/to/file.py``.
+Codex invokes this engine via `.codex/hooks/wrap_comments.py`. It can also
+run by hand on files:
+``python .codex/hooks/wrap_comments_engine.py path/to/file.py``.
 
 The width counts the indentation, the ``#`` marker and the quotes. Only
 paragraphs with a line over the limit are rewrapped. Code, inline

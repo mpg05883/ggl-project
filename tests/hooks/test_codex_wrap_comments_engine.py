@@ -1,11 +1,13 @@
-"""Tests for the `.claude/hooks/wrap_comments.py` hook."""
+"""Tests for the `.codex/hooks/wrap_comments_engine.py` hook."""
 
 import importlib.util
 from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).parents[2] / ".claude" / "hooks" / "wrap_comments.py"
+HOOK = (
+    Path(__file__).parents[2] / ".codex" / "hooks" / "wrap_comments_engine.py"
+)
 spec = importlib.util.spec_from_file_location("wrap_comments", HOOK)
 wrap_comments = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(wrap_comments)

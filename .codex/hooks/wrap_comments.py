@@ -14,7 +14,7 @@ def main() -> int:
         return 0
     if not paths:
         return 0
-    engine_path = PROJECT_ROOT / ".claude/hooks/wrap_comments.py"
+    engine_path = PROJECT_ROOT / ".codex/hooks/wrap_comments_engine.py"
     try:
         spec = importlib.util.spec_from_file_location(
             "shared_comment_wrapper", engine_path
