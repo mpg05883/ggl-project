@@ -8,6 +8,7 @@ defaults:
   - experiment: default # select with experiment=<name> (no "+")
 
 seed: 2021 # sweep with: -m seed=1,2,3
+wandb_mode: disabled # override with wandb_mode=online for --real runs
 
 # Set OUTPUT_DIR / DATA_DIR in the environment for persistent storage.
 paths:
