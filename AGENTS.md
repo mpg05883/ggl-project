@@ -35,6 +35,7 @@ from the code.
 ## Cluster rules
 
 - Don't run heavy compute on login nodes; use `sbatch` or the interactive launchers in `cli/utils/`.
+- Submit dev runs to the `gpu_devel` partition for GPU dev jobs and the `devel` partition for CPU dev jobs.
 - Cluster-specific setup (SLURM conventions, storage paths, module/env quirks) lives in `docs/clusters/<name>.md`.
   Before submitting or configuring any job, read the file for the cluster you're on (e.g. `docs/clusters/<name>.md`).
 
