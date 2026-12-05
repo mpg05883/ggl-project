@@ -25,7 +25,8 @@ Project overview. They do not count as TODOs to fill in.
    - Batch 1: the project name (recommended default: the GitHub repo name, see step 5), a 1-4 line overview of what the project is, and the email for `#SBATCH --mail-user=` (default: git email).
    - Batch 2: the data and the main components (which datasets; which models or modules).
    - Batch 3: compute.
-     - Which cluster does it run on (projects run locally and on a cluster)?
+     - Which cluster does it run on (projects run locally and on a cluster)? Present the documented clusters in
+       `docs/clusters/` as options: `Bouchet`, `Misha`, `Grace`, `Skip / I don't know`.
    - Batch 4: project-specific gotchas and data-integrity rules (the file already keeps the 4 universal leakage rules always on; ask only for dataset-, model-, or protocol-specific gotchas to add, e.g., "Missing values are stored as -999 instead of NaN in the raw CSVs" or "Timestamps are local time with DST gaps, not UTC"), whether the project needs a `scripts/` directory, and whether the project wants a `conf/` directory with Hydra (`hydra-core`) for YAML configs (options: `No — keep argparse only`, `Yes — install hydra-core, scaffold conf/ and docs/config.md`, `Skip / I don't know`).
 
 3. If an answer is skipped or "don't know", leave that TODO in place. Never invent answers or fill in

@@ -36,7 +36,8 @@ Project overview. They do not count as TODOs to fill in.
      (recommended default: `git config user.email`). Resolve the repo name, README and git email before the dialog.
    - Batch 2: the data and the main components (which datasets; which models or modules).
    - Batch 3: compute.
-     - Which cluster does it run on (projects run locally and on a cluster)?
+     - Which cluster does it run on (projects run locally and on a cluster)? Present the documented clusters in
+       `docs/clusters/` as options: `Bouchet`, `Misha`, `Grace`, `Skip / I don't know`.
    - Batch 4: project-specific gotchas and data-integrity rules (the file already keeps the 4 universal leakage rules
      always on; ask only for dataset-, model-, or protocol-specific gotchas to add, e.g., "Missing values are stored
      as -999 instead of NaN in the raw CSVs" or "Timestamps are local time with DST gaps, not UTC"), whether the

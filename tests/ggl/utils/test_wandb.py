@@ -1,12 +1,13 @@
 import os
+import sys
 from argparse import Namespace
-
-from types import SimpleNamespace
+from types import MappingProxyType, ModuleType, SimpleNamespace
 
 import pandas as pd
 import pytest
 
 from ggl.utils.wandb import (
+    create_slurm_config,
     fetch_runs,
     init_run,
     parse_tags,
@@ -185,6 +186,115 @@ class TestInitRunEnabled:
         assert run == {"mode": "disabled"}
         assert init_calls == [{"mode": "disabled"}]
 
+    def test_accepts_non_dict_mapping_without_omegaconf(
+        self, init_calls, monkeypatch
+    ):
+        """A non-`dict` mapping works even when `omegaconf` is unavailable."""
+        monkeypatch.setitem(sys.modules, "omegaconf", None)
+        cfg = MappingProxyType({"wandb_mode": "online", "seed": 7})
+
+        init_run(cfg, job_type="tune", name="proxy-seed7")
+
+        assert init_calls[0]["config"] == {"wandb_mode": "online", "seed": 7}
+
+    def test_resolves_omegaconf_dict_config(self, init_calls, monkeypatch):
+        """An OmegaConf `DictConfig` is resolved via `to_container`."""
+
+        class FakeDictConfig:
+            pass
+
+        class FakeOmegaConf:
+            @staticmethod
+            def is_config(obj):
+                return isinstance(obj, FakeDictConfig)
+
+            @staticmethod
+            def to_container(obj, resolve=False):
+                assert resolve is True
+                return {"wandb_mode": "online", "exp_name": "hydra-exp"}
+
+        fake_mod = ModuleType("omegaconf")
+        fake_mod.OmegaConf = FakeOmegaConf
+        monkeypatch.setitem(sys.modules, "omegaconf", fake_mod)
+
+        init_run(FakeDictConfig(), job_type="tune", name="hydra-seed0")
+
+        assert init_calls[0]["group"] == "hydra-exp"
+        assert init_calls[0]["config"]["experiment"] == "hydra-exp"
+
+    def test_omegaconf_non_dict_and_non_config_fall_through(
+        self, init_calls, monkeypatch
+    ):
+        """Non-dict OmegaConf configs raise `TypeError`; plain mappings
+        still succeed when `is_config` is False."""
+
+        class FakeListConfig:
+            pass
+
+        class FakeOmegaConf:
+            @staticmethod
+            def is_config(obj):
+                return isinstance(obj, FakeListConfig)
+
+            @staticmethod
+            def to_container(obj, resolve=False):
+                return ["not-a-dict"]
+
+        fake_mod = ModuleType("omegaconf")
+        fake_mod.OmegaConf = FakeOmegaConf
+        monkeypatch.setitem(sys.modules, "omegaconf", fake_mod)
+
+        init_run(
+            MappingProxyType({"wandb_mode": "online", "seed": 3}),
+            job_type="tune",
+            name="proxy-seed3",
+        )
+        assert init_calls[0]["config"] == {"wandb_mode": "online", "seed": 3}
+
+        with pytest.raises(TypeError, match="Expected Namespace, Mapping"):
+            init_run(FakeListConfig(), job_type="tune", name="bad-list")
+
+    def test_rejects_unsupported_args_type(self, init_calls):
+        """Passing a non-Namespace, non-Mapping object raises `TypeError`."""
+        with pytest.raises(TypeError, match="got int"):
+            init_run(42, job_type="tune", name="bad-type")
+        assert init_calls == []
+
+
+class TestCreateSlurmConfig:
+    """Tests for `create_slurm_config`."""
+
+    def test_returns_nones_when_slurm_vars_unset(self, monkeypatch):
+        """Missing SLURM env vars map to `None`."""
+        for var in (
+            "SLURM_JOB_ID",
+            "SLURM_JOB_NAME",
+            "SLURM_ARRAY_JOB_ID",
+            "SLURM_ARRAY_TASK_ID",
+        ):
+            monkeypatch.delenv(var, raising=False)
+
+        assert create_slurm_config() == {
+            "slurm_job_id": None,
+            "slurm_job_name": None,
+            "slurm_array_job_id": None,
+            "slurm_array_task_id": None,
+        }
+
+    def test_parses_slurm_env_vars_as_ints(self, monkeypatch):
+        """Present SLURM numeric env vars are converted to integers."""
+        monkeypatch.setenv("SLURM_JOB_ID", "1001")
+        monkeypatch.setenv("SLURM_JOB_NAME", "train")
+        monkeypatch.setenv("SLURM_ARRAY_JOB_ID", "1000")
+        monkeypatch.setenv("SLURM_ARRAY_TASK_ID", "4")
+
+        assert create_slurm_config() == {
+            "slurm_job_id": 1001,
+            "slurm_job_name": "train",
+            "slurm_array_job_id": 1000,
+            "slurm_array_task_id": 4,
+        }
+
 
 class TestInitRunFailure:
     """Tests for `init_run` when W&B cannot start a run."""
@@ -290,6 +400,33 @@ class TestFetchRuns:
             "per_page": 200,
         }
 
+    def test_omits_optional_filters_when_not_requested(
+        self, monkeypatch, tmp_path
+    ):
+        """`job_type=None` and `finished_only=False` omit those filters."""
+        (tmp_path / ".env").write_text(
+            "WANDB_ENTITY=test-ent\nWANDB_PROJECT=test-proj\n"
+        )
+        recorded: dict = {}
+
+        class FakeApi:
+            def __init__(self, timeout=None):
+                pass
+
+            def runs(self, path, filters=None, per_page=None):
+                recorded["filters"] = filters
+                return []
+
+        monkeypatch.setattr("ggl.utils.wandb.wandb.Api", FakeApi)
+        monkeypatch.setattr(
+            "ggl.utils.wandb.resolve_dotenv_file", lambda: tmp_path / ".env"
+        )
+
+        assert fetch_runs("2026-01-01_example", finished_only=False) == []
+        assert recorded["filters"] == {
+            "config.experiment": "2026-01-01_example"
+        }
+
     def test_raises_when_identity_missing(self, monkeypatch, tmp_path):
         """Missing `WANDB_ENTITY` or `WANDB_PROJECT` raises `ValueError`."""
         monkeypatch.setattr(
@@ -327,6 +464,22 @@ class TestRunsTable:
         assert "_runtime" not in df.columns
         assert "_step" not in df.columns
 
+    def test_empty_config_still_builds_row(self):
+        """A run with an empty config still yields metadata and summary."""
+        fake_run = SimpleNamespace(
+            id="empty1",
+            name="bare-run",
+            config={},
+            summary={"val_loss": 0.5},
+            tags=[],
+        )
+
+        df = runs_table([fake_run])
+
+        assert len(df) == 1
+        assert df.iloc[0]["run_id"] == "empty1"
+        assert df.iloc[0]["val_loss"] == 0.5
+
     def test_empty_runs_returns_empty_dataframe(self):
         """Passing no runs returns an empty DataFrame."""
         assert runs_table([]).empty
@@ -363,6 +516,28 @@ class TestRunHistory:
         assert pd.isna(df.loc[0, "val_loss"])
         assert pd.isna(df.loc[2, "train_loss"])
 
+    def test_skips_missing_column_and_all_nan_x_rows(self):
+        """Metrics absent from the returned DataFrame or with only NaN x
+        values are skipped, returning an empty table when nothing matches."""
+
+        class FakeRun:
+            def history(self, keys):
+                x_col, metric = keys
+                if metric == "no_metric_col":
+                    return pd.DataFrame({x_col: [0, 1]})
+                if metric == "nan_x":
+                    return pd.DataFrame({x_col: [None], "nan_x": [1.0]})
+                return pd.DataFrame()
+
+        df = run_history(
+            FakeRun(),
+            ["no_metric_col", "nan_x"],
+            x_key="epoch",
+        )
+
+        assert df.empty
+        assert list(df.columns) == ["epoch"]
+
 
 class TestWriteCsvs:
     """Tests for `write_csvs`."""
@@ -379,3 +554,13 @@ class TestWriteCsvs:
         out = capsys.readouterr().out
         assert "Wrote 1 runs to" in out
         assert "Wrote 1 history rows to" in out
+
+    def test_writes_only_runs_csv_when_history_is_none(self, tmp_path):
+        """Omitting `history_df` writes only `runs.csv` and returns `None`."""
+        runs_df = pd.DataFrame([{"run_id": "1", "val_loss": 0.2}])
+
+        runs_path, hist_path = write_csvs(tmp_path / "wandb", runs_df)
+
+        assert runs_path.exists()
+        assert hist_path is None
+        assert not (tmp_path / "wandb" / "history.csv").exists()

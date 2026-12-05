@@ -24,13 +24,17 @@ wandb_mode: disabled # override with wandb_mode=online for --real runs
 paths:
   output_root: ${oc.env:OUTPUT_DIR,experiments}
   output_dir: ${paths.output_root}/${exp_name}/results/${name}
+  log_dir: ${paths.output_root}/${exp_name}/logs
   data_dir: ${oc.env:DATA_DIR,data}
 
 hydra:
   job:
     chdir: false
   run:
-    dir: ${paths.output_dir}/hydra
+    dir: ${paths.log_dir}/hydra/runs/${now:%Y-%m-%d_%H-%M-%S}_${name}
+  sweep:
+    dir: ${paths.log_dir}/hydra/sweeps/${now:%Y-%m-%d_%H-%M-%S}
+    subdir: ${hydra.job.num}_${name}
   output_subdir: null
 """
 
@@ -138,6 +142,21 @@ def main(cfg: DictConfig) -> None:
 if __name__ == "__main__":
     main()
 ```
+
+## Outputs
+
+Hydra logs and sweep metadata go under `experiments/<exp_name>/logs/hydra/`
+(or `$OUTPUT_DIR/<exp_name>/logs/hydra/`), gitignored by
+`experiments/*/logs/`:
+
+```text
+experiments/<exp_name>/logs/hydra/
+  runs/<YYYY-MM-DD_HH-MM-SS>_<name>/        single runs (hydra.run.dir)
+  sweeps/<YYYY-MM-DD_HH-MM-SS>/<idx>_<name>/ multirun sweeps (-m)
+```
+
+Kept experiment outputs (checkpoints, figures, metrics, downloaded W&B CSVs)
+stay in `experiments/<exp_name>/results/`.
 
 ## Grow it when needed
 

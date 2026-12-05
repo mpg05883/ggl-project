@@ -28,9 +28,9 @@ from the code.
 - Secrets and local settings live in `.env` (gitignored), loaded by `load_env_vars` in `cli/utils/utils.sh`.
 - Compute: local and TODO: <cluster name> — partition and resource defaults are set in the header of each `cli/`
   script (the interactive launchers also read the `PARTITION` env var).
-- Outputs: each experiment has its own `experiments/<experiment>/results/` directory for all results and large outputs
-  (persistent storage, not purgeable scratch). Store checkpoints in a `checkpoints/` subdirectory inside that
-  experiment's `results/` directory and log them to Weights & Biases.
+- Outputs: each experiment has its own `experiments/<experiment>/results/` directory for all kept outputs
+  (persistent storage, not purgeable scratch): checkpoints in `results/checkpoints/` (also logged to W&B), plots in
+  `results/figures/`, and downloaded W&B CSVs in `results/wandb/`.
 
 ## Cluster rules
 
@@ -50,7 +50,8 @@ from the code.
 - Bug fixes to old experiments are allowed — make them in another checkout, never inside a checkout with a running job.
 - Reusable code goes in `src/ggl/`; runnable scripts use argparse. TODO: add a `scripts/` dir if the project needs one.
 - sbatch scripts for an experiment go in `cli/<experiment>/` and source `cli/utils/utils.sh`. Logs go under
-  `experiments/<experiment>/logs/`, plus a `*.done` marker written via `get_done_file`.
+  `experiments/<experiment>/logs/` (SLURM logs, `*.done` markers via `get_done_file`, and Hydra single-run/sweep logs
+  under `logs/hydra/{runs,sweeps}/`).
 - Tests mirror `src/` (`src/ggl/utils/wandb.py` is tested in `tests/ggl/utils/test_wandb.py`).
 - Keep shared fakes and builders in `tests/helpers/` and reusable fixtures in `conftest.py`. Never import one test
   module from another.
