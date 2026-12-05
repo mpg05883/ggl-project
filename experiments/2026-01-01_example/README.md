@@ -37,7 +37,8 @@ would write the results to a different folder. `run.sh` passes it for you. `--re
 | `results/losses.csv` | Mean training loss at the end of each epoch |
 | `results/results.json` | Learned and true weight and bias, final loss, and all arguments |
 | `results/checkpoints/model.ckpt` | Final Lightning checkpoint |
-| `figures/losses.png` | Loss curve, saved by `results.ipynb` |
+| `results/figures/losses.png` | Loss curve, saved by `view_results.ipynb` |
+| `results/wandb/runs.csv` | Downloaded W&B run table from `download_wandb.py` |
 
 ## Results
 

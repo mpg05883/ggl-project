@@ -15,6 +15,7 @@ build/
 
 # Outputs and caches
 outputs/
+multirun/
 cache/
 slurm_logs/
 wandb/

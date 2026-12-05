@@ -8,6 +8,6 @@ Each date-prefixed folder is a self-contained experiment with its own `README.md
 
 ## Convention
 - Create a new `YYYY-MM-DD_<short-name>/` folder for each experiment — don't rewrite old ones.
-- Each folder contains: `README.md` (setup, results, observations), a results notebook, `results/`, `logs/`, and optionally `run.py`.
+- Each folder contains: `README.md` (setup, results, observations), `download_wandb.py`, `view_results.ipynb`, `results/` (kept outputs: `checkpoints/`, `figures/`, downloaded `wandb/` CSVs), `logs/` (disposable SLURM logs, `*.done` markers, and `hydra/{runs,sweeps}/`), and optionally `run.py`.
 - Mirror it in `cli/<experiment>/` with sbatch scripts.
 - This README should only contain brief descriptions of each experiment. Detailed setup, results, and observations belong in each experiment's own `README.md`.

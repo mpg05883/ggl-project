@@ -224,7 +224,24 @@ read-only `download_wandb.py` (writes W&B CSVs to gitignored `results/wandb/`), 
 those local CSVs, and optionally a `run.py`. Its sbatch scripts go in `cli/<experiment>/`. Start a new folder for each
 new experiment rather than rewriting old ones, and add a brief entry to `experiments/README.md`.
 
-Use the global `design-experiment` skill to plan and scaffold new experiments (or copy
+```text
+experiments/<experiment>/
+├── README.md
+├── run.py
+├── download_wandb.py
+├── view_results.ipynb
+├── logs/                       # gitignored disposable run logs
+│   └── hydra/
+│       ├── runs/<timestamp>_<name>/
+│       └── sweeps/<timestamp>/<idx>_<name>/
+└── results/                    # gitignored kept outputs (never delete)
+    ├── checkpoints/
+    ├── figures/
+    └── wandb/                  # runs.csv and history.csv from download_wandb.py
+```
+
+Use the global `design-experiment` skill (found in
+[mpg05883/agent-config](https://github.com/mpg05883/agent-config)) to plan and scaffold new experiments (or copy
 [`experiments/2026-01-01_example/`](experiments/2026-01-01_example) and
 [`cli/2026-01-01_example/`](cli/2026-01-01_example) manually). The example folders can be deleted (along with their
 entries in `experiments/README.md`) once you have your own experiments.
@@ -368,7 +385,8 @@ technical documents. Avoid ambiguous one-letter labels such as `D1` or
 
 A typical loop from idea to results. Conventions (naming, layout, W&B tracking) are in [`AGENTS.md`](AGENTS.md).
 
-1. **Design and scaffold (`design-experiment` skill).** Invoke the global `design-experiment` skill: it reads
+1. **Design and scaffold (`design-experiment` skill).** Invoke the global `design-experiment` skill (found in
+   [mpg05883/agent-config](https://github.com/mpg05883/agent-config)): it reads
    `docs/datasets.md` and `docs/models.md`, drafts `notes/writeups/YYYY-MM-DD_<short-name>.md` for your approval, and
    then scaffolds `experiments/YYYY-MM-DD_<short-name>/`, `cli/YYYY-MM-DD_<short-name>/`, and the `experiments/README.md`
    entry.
