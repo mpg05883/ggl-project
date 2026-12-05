@@ -40,7 +40,12 @@ Project overview. They do not count as TODOs to fill in.
    - Compute: always keep the "Cluster rules" section in `AGENTS.md` and write the Compute line as
      "local and <cluster>".
    - Mail: set `#SBATCH --mail-user=` in every `cli/**/run.sh` to the email given.
-   - Config (Hydra): only if the user answered Yes to `conf/` in Batch 4, run `uv add hydra-core`, copy `templates/hydra_conf/conf/` to `conf/`, create `docs/config.md` from `templates/hydra_conf/README.md` plus a Python code block containing `templates/hydra_conf/main.py`, add `conf/` to `Project Structure` in `README.md`, and add a 1-line pointer in `AGENTS.md` under `## Conventions` ("Before adding or modifying configs in `conf/` or writing Hydra entry points, read `docs/config.md` and keep it current when config groups change."). If the user answered No or skipped, do not install `hydra-core` and do not create `conf/` or `docs/config.md`.
+   - Config (Hydra): only if the user answered Yes to `conf/` in Batch 4, run `uv add hydra-core`, run
+     `uv run python cli/utils/init_hydra_conf.py --package ggl` (Step 5 renames `ggl` across `conf/` and
+     `docs/config.md`), add `conf/` to `Project Structure` in `README.md`, and add a 1-line pointer in `AGENTS.md`
+     under `## Conventions` ("Before adding or modifying configs in `conf/` or writing Hydra entry points, read
+     `docs/config.md` and keep it current when config groups change."). If the user answered No or skipped, do not
+     install `hydra-core` and do not generate `conf/` or `docs/config.md`.
 
 5. Rename `ggl` to the project name:
    - Default package name: the GitHub repo's name, lowercased, with spaces replaced by underscores (repo `GIFT Eval`
@@ -88,8 +93,8 @@ Project overview. They do not count as TODOs to fill in.
 10. Cleanup, in two parts:
    - Always: remove from `README.md` the `[!IMPORTANT]` callout under the title and the whole "Starting a New Project"
      section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py`,
-     `docs/codecov.md`, and `templates/` once steps 4 and 6 are complete. Delete the example experiment folders
-     (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
+     `cli/utils/init_hydra_conf.py`, and `docs/codecov.md` once steps 4 and 6 are complete. Delete the example
+     experiment folders (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
    - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete the invoked init skill/command file
      (`.agents/skills/source-command-init-project/SKILL.md` and `.claude/commands/init-project.md`) and
      remove both machinery lines from `AGENTS.md`. If any TODOs remain, keep them and both lines, and tell the

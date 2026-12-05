@@ -1,7 +1,0 @@
-# @package _global_
-# Settings every experiment starts from. An experiment file inherits them
-# with `- default` in its defaults list and overrides what it changes.
-# `exp_name` is not called `experiment`: that would collide with the
-# config group of the same name.
-exp_name: dev # experiment folder name
-name: ${model.name}_${data.name}_seed${seed} # run name, paths derive from it

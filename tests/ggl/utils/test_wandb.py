@@ -152,6 +152,39 @@ class TestInitRunEnabled:
             "model": "Ridge",
         }
 
+    def test_accepts_hydra_mapping_and_maps_exp_name(self, init_calls):
+        """A Hydra-style mapping logs all groups and maps `exp_name` to
+        `group` and `config.experiment`."""
+        cfg = {
+            "wandb_mode": "online",
+            "exp_name": "2026-01-01_example",
+            "seed": 2021,
+            "model": {"name": "example", "hidden_dim": 128},
+            "trainer": {"lr": 3e-4, "max_epochs": 20},
+        }
+
+        init_run(cfg, job_type="tune", name="example_seed2021")
+
+        call = init_calls[0]
+        assert call["group"] == "2026-01-01_example"
+        assert call["config"]["experiment"] == "2026-01-01_example"
+        assert call["config"]["model"] == {
+            "name": "example",
+            "hidden_dim": 128,
+        }
+        assert call["config"]["trainer"] == {"lr": 3e-4, "max_epochs": 20}
+
+    def test_hydra_mapping_disabled_by_default(self, init_calls):
+        """A mapping without `wandb_mode` stays disabled."""
+        run = init_run(
+            {"exp_name": "2026-01-01_example", "seed": 1},
+            job_type="tune",
+            name="example_seed1",
+        )
+
+        assert run == {"mode": "disabled"}
+        assert init_calls == [{"mode": "disabled"}]
+
 
 class TestInitRunFailure:
     """Tests for `init_run` when W&B cannot start a run."""
