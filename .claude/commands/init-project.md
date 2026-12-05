@@ -21,30 +21,25 @@ Project overview. They do not count as TODOs to fill in.
      answers automatically, so don't add your own "Other" option. For free-text questions, say in the question
      text to type the answer in "Other".
    - Second options for free-text questions (use these, or something equally concrete from the repo):
-     overview: a 2-4 line draft built from the repo name, `README.md` and `gh repo view` (mark it as a draft);
-     email: "mike.gee@yale.edu (Recommended)" as the first option, and "Local only (no email)"; datasets
-     and components: "None yet"; output path: "`results/` inside the repo"; gotchas: "Keep the generic
-     examples as written".
+     overview: a 1-4 line draft built from the repo name, `README.md` and `gh repo view` (mark it as a draft);
+     email: the resolved `git config user.email` value as "(Recommended)"; datasets
+     and components: "None yet"; gotchas: "None yet (keep universal
+     leakage rules only)".
    - Use an option's text only if the user picks it. A typed "Other" answer replaces the options.
    - After a batch's dialog returns, call AskUserQuestion for the next batch right away, in the same turn.
      Do not end the turn between batches. After Batch 4, continue with step 3.
    - If AskUserQuestion is not available, ask each batch as plain numbered questions in one chat message and
      wait for the reply.
    - Batch 1: the project name (recommended default: the GitHub repo name, see step 5; resolve it before asking),
-     a 2-4 line overview of what the project is, and the email for `#SBATCH --mail-user=`
-     (skip it if the project is local only). Resolve the repo name, README and git email before the dialog.
+     a 1-4 line overview of what the project is, and the email for `#SBATCH --mail-user=`
+     (recommended default: `git config user.email`). Resolve the repo name, README and git email before the dialog.
    - Batch 2: the data and the main components (which datasets; which models or modules).
-   - Batch 3: compute and tracking.
-     - Where does it run? Options: "Cluster only", "Local and cluster", and "Local only". For either cluster
-       option, ask which cluster, and which partition and account the `cli/` scripts should default to.
-     - Where do results, checkpoints and large outputs go (a persistent path)? Options: "Under each experiment's
-       directory (`experiments/<experiment>/results/`)", "`results/` inside the repo", and "Skip". The user can
-       type another path in "Other". If they pick the per-experiment option, write the Outputs line as
-       "`experiments/<experiment>/results/` inside each experiment's folder".
-     - Experiment tracker: keep Weights & Biases, use a different one (which), or none?
-   - Batch 4: project-specific gotchas and data-integrity rules (the file already has generic leakage examples; show
-     them as context), whether the project needs a `scripts/` directory, and whether to keep each *(default)* rule in
-     "Never do" and "Conventions" as written (list them and let the user change any).
+   - Batch 3: compute.
+     - Which cluster does it run on (projects run locally and on a cluster)?
+   - Batch 4: project-specific gotchas and data-integrity rules (the file already keeps the 4 universal leakage rules
+     always on; ask only for dataset-, model-, or protocol-specific gotchas to add, e.g., "Missing values are stored
+     as -999 instead of NaN in the raw CSVs" or "Timestamps are local time with DST gaps, not UTC") and whether the
+     project needs a `scripts/` directory.
 
 3. If an answer is skipped or "don't know", leave that TODO in place. Never invent answers or fill in
    plausible-sounding defaults.
@@ -55,16 +50,9 @@ Project overview. They do not count as TODOs to fill in.
    - Overview: write the README's one-paragraph description from the Batch 1 and 2 answers (what the project studies,
      the data, the main components), keeping it consistent with the Project overview in `AGENTS.md`. If those answers
      were skipped, leave the README TODO in place.
-   - Compute: if local only, delete the "Cluster rules" section from `AGENTS.md` and the `sbatch` and interactive-node
-     lines from the README. If local and cluster, keep that section and those lines, and write the Compute line
-     as "local and <cluster>". If a cluster was named (cluster only, or local and cluster), remove "Skip this
-     section if the project is local only." from "Cluster rules", update the partition, account and resource
-     defaults in the headers of `cli/utils/start_interactive_*.sh` and `cli/<example>/run.sh`, and show those edits
-     to the user.
+   - Compute: always keep the "Cluster rules" section in `AGENTS.md` and write the Compute line as
+     "local and <cluster>".
    - Mail: set `#SBATCH --mail-user=` in every `cli/**/run.sh` to the email given.
-   - Tracker: if not W&B, tell the user which files reference it (`src/ggl/utils/wandb.py`, its test, the `--real`
-     handling in `cli/` scripts) and ask before changing any of them.
-   - Remove the `(default)` marker from each rule the user confirmed, and delete any rule they declined.
 
 5. Rename `ggl` to the project name:
    - Default package name: the GitHub repo's name, lowercased, with spaces replaced by underscores (repo `GIFT Eval`
@@ -75,7 +63,7 @@ Project overview. They do not count as TODOs to fill in.
      underscore), not starting with a digit, not a Python keyword. The Batch 1 answer is the confirmation.
      Ask again only if the answer needed changes to become Python-safe.
    - Rename every whole-word `ggl`: `src/ggl/`, `tests/ggl/`, `cli/tests/ggl.sh` (use `git mv`), imports,
-     `pyproject.toml` (project name and the hatch `packages` entry), `AGENTS.md` (title and layout), `README.md`,
+     `pyproject.toml` (project name and the hatch `packages` entry), `AGENTS.md` (title), `README.md`,
      and the files under `experiments/`. Find them with `grep -rIlw ggl . --exclude-dir=.git --exclude-dir=.venv
      --exclude-dir=worktrees --exclude=uv.lock`. Don't hand-edit `uv.lock`.
    - Run `uv sync`, `uv run ruff check .` and `uv run pytest`, and report the results. If anything
@@ -111,6 +99,7 @@ Project overview. They do not count as TODOs to fill in.
    - Always: remove from `README.md` the `[!IMPORTANT]` callout under the title and the whole "Starting a New Project"
      section (through the line before the next `##` heading). Delete the example experiment folders
      (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
-   - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete `.claude/commands/init-project.md` (this file) and
-     remove both machinery lines from `AGENTS.md`. If any TODOs remain, keep this file and both lines, and tell the
-     user which TODOs are left, including any in `README.md` and `cli/` scripts.
+   - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete `.claude/commands/init-project.md` and
+     `.agents/skills/source-command-init-project/SKILL.md`, and remove both machinery lines from `AGENTS.md`. If any
+     TODOs remain, keep them and both lines, and tell the user which TODOs are left, including any in `README.md`
+     and `cli/` scripts.
