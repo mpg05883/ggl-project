@@ -3,7 +3,7 @@
 import logging
 import os
 from argparse import Namespace
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +17,31 @@ from ggl.utils.path import resolve_dotenv_file
 logger = logging.getLogger(__name__)
 
 
+def _args_to_dict(args: Namespace | Mapping[str, Any]) -> dict[str, Any]:
+    """Convert a Namespace, Mapping, or OmegaConf DictConfig to a plain
+    dict."""
+    if isinstance(args, Namespace):
+        return dict(vars(args))
+    if not isinstance(args, dict):
+        try:
+            from omegaconf import OmegaConf
+
+            if OmegaConf.is_config(args):
+                container = OmegaConf.to_container(args, resolve=True)
+                if isinstance(container, dict):
+                    return container
+        except ImportError:
+            pass
+    if isinstance(args, Mapping):
+        return dict(args)
+    raise TypeError(
+        "Expected Namespace, Mapping, or DictConfig, "
+        f"got {type(args).__name__}"
+    )
+
+
 def init_run(
-    args: Namespace,
+    args: Namespace | Mapping[str, Any],
     *,
     job_type: str,
     name: str,
@@ -30,13 +53,14 @@ def init_run(
     """Start a W&B run. Does nothing if `wandb_mode` is set to "disabled".
 
     Args:
-        args (Namespace): The script's parsed arguments. All of them are logged
-            as the run config.
+        args (Namespace | Mapping[str, Any]): Parsed CLI arguments or a Hydra
+            `DictConfig` / mapping. All entries (with interpolations resolved
+            for OmegaConf configs) are logged as the run config.
         job_type (str): The kind of run (e.g., "tune", "final_eval"). A
             matching `job:<job_type>` tag is added automatically.
         name (str): The run name. Must not contain `:` (use `-` instead).
         group (str | None): Groups runs of one experiment. Defaults to
-            `<experiment>` from `args`.
+            `experiment` or `exp_name` from `args`.
         config (dict[str, Any] | None): Additional config values to add to the
             run config. Defaults to None.
         tags (list[str] | None): Tags for filtering runs in the UI. Defaults to
@@ -56,16 +80,22 @@ def init_run(
             f"W&B run name {name!r} cannot contain ':' (use '-' instead)."
         )
 
+    args_dict = _args_to_dict(args)
+
     # If wandb_mode is set to "disabled", return a disabled run
-    if getattr(args, "wandb_mode", "disabled") == "disabled":
+    if args_dict.get("wandb_mode", "disabled") == "disabled":
         os.environ["WANDB_MODE"] = "disabled"
         return wandb.init(mode="disabled")
 
-    experiment = getattr(args, "experiment", None)
+    experiment = args_dict.get("experiment") or args_dict.get("exp_name")
 
     # Default group to <experiment> if not provided
     if group is None and experiment is not None:
         group = experiment
+
+    merged_config = {**args_dict, **(config or {})}
+    if experiment is not None:
+        merged_config.setdefault("experiment", experiment)
 
     merged_tags = list(tags) if tags is not None else []
     job_tag = f"job:{job_type}"
@@ -81,7 +111,7 @@ def init_run(
         "group": group,
         "job_type": job_type,
         "tags": merged_tags,
-        "config": {**vars(args), **(config or {})},
+        "config": merged_config,
         "notes": notes,
     }
 

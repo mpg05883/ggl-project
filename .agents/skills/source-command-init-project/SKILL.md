@@ -40,7 +40,12 @@ Project overview. They do not count as TODOs to fill in.
    - Compute: always keep the "Cluster rules" section in `AGENTS.md` and write the Compute line as
      "local and <cluster>".
    - Mail: set `#SBATCH --mail-user=` in every `cli/**/run.sh` to the email given.
-   - Config (Hydra): only if the user answered Yes to `conf/` in Batch 4, run `uv add hydra-core`, copy `templates/hydra_conf/conf/` to `conf/`, create `docs/config.md` from `templates/hydra_conf/README.md` plus a Python code block containing `templates/hydra_conf/main.py`, add `conf/` to `Project Structure` in `README.md`, and add a 1-line pointer in `AGENTS.md` under `## Conventions` ("Before adding or modifying configs in `conf/` or writing Hydra entry points, read `docs/config.md` and keep it current when config groups change."). If the user answered No or skipped, do not install `hydra-core` and do not create `conf/` or `docs/config.md`.
+   - Config (Hydra): if the user answered Yes to `conf/` in Batch 4, run `uv add hydra-core`, keep `conf/`, add `conf/` to `Project Structure` in `README.md`, add a 1-line pointer in `AGENTS.md` under `## Conventions` ("Before adding or modifying configs in `conf/` or writing Hydra entry points, read `docs/config.md` and keep it current when config groups change."), and create `docs/config.md` covering:
+     - Layout (`conf/config.yaml`, `data/`, `model/`, `trainer/`, `experiment/default.yaml` + per-experiment overrides).
+     - Rules: (1) one concern per group (`trainer=dev`, `optim=adamw`); (2) derived values use interpolation (`${trainer.lr}`), never copies; (3) `exp_name` and `name` are set once in `experiment/default.yaml`, inherited via `- default`, and overridden to add what varies (never rename `model.name`); (4) experiment files are overrides only (`# @package _global_`); (5) machine paths and secrets come from env vars.
+     - Entry-point usage: `@hydra.main(version_base=None, config_path="conf", config_name="config")` passing `cfg` straight to `init_run(cfg, job_type="tune", name=cfg.name)` (resolves interpolations, logs full config when `wandb_mode=online`, maps `exp_name` to W&B `group` and `config.experiment`) and using `hydra.utils.instantiate(cfg.model.net)` / `instantiate(cfg.trainer, callbacks=...)`, with `run.finish()` in `finally`.
+     - Growth patterns (`objective/`, `optim/`, `callbacks/` as a dict, `trainer/dev.yaml`, `sweep/` with `# @package hydra.sweeper`) and gotchas (never name a defaults option `off`/`on` since YAML parses them as booleans; lists replace rather than merge; keep `trainer` to `Trainer` kwargs when using `instantiate`).
+     If the user answered No, delete `conf/` and do not install `hydra-core` or create `docs/config.md`. If skipped, leave `conf/` as-is without installing `hydra-core` or creating `docs/config.md`.
 
 5. Rename `ggl` to the project name:
    - Default package name: the GitHub repo's name, lowercased, with spaces replaced by underscores (repo `GIFT Eval`
@@ -87,8 +92,8 @@ Project overview. They do not count as TODOs to fill in.
 
 10. Cleanup, in two parts:
    - Always: remove from `README.md` the `[!IMPORTANT]` callout under the title and the whole "Starting a New Project"
-     section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py`,
-     `docs/codecov.md`, and `templates/` once steps 4 and 6 are complete. Delete the example experiment folders
+     section (through the line before the next `##` heading). Delete `cli/utils/init_readme_badges.py` and
+     `docs/codecov.md` once step 6 is complete. Delete the example experiment folders
      (`experiments/2026-01-01_example/`, `cli/2026-01-01_example/`) only if the user asks.
    - Only if no non-machinery `TODO:` remains in `AGENTS.md`: delete the invoked init skill/command file
      (`.agents/skills/source-command-init-project/SKILL.md` and `.claude/commands/init-project.md`) and
