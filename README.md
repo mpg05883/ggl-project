@@ -58,38 +58,6 @@ The default dev group includes pytest, pytest-cov, ruff, and mutmut.
 Linux; use WSL for mutation testing on Windows.
 Add development tools with `uv add --dev <package>` and commit `uv.lock`.
 
-The environment builder installs these extensions for Claude Code and Codex,
-the current user across projects: [find-skills][find-skills],
-[Superpowers][superpowers], [Claude-Mem][claude-mem],
-and [data-viz-plots][data-viz-plots].
-This step requires Node.js 22.20 or later and Git. It installs Bun if
-missing because Claude-Mem needs it. The plotting packages already belong
-to the Python environment.
-
-To install only these extensions, run the installer for the tool you use:
-
-```bash
-bash cli/utils/install_claude_extensions.sh
-bash cli/utils/install_codex_extensions.sh
-```
-
-Verify the setup after installation:
-
-1. Restart Claude Code. Run `/plugin` and confirm Superpowers and
-   Claude-Mem appear under installed plugins.
-2. Start a new Codex chat. Open `/hooks` and review the new Claude-Mem
-   hook definitions. Codex requires you to trust new or
-   changed hooks before they run; the installer does not bypass this.
-3. In that new Codex chat, invoke `$find-skills` or `$data-viz-plots` to
-   verify standalone skill discovery.
-
-Claude-Mem's Codex installer registers its native plugin and capture hooks.
-It retains an existing provider configuration and uses upstream defaults
-on a fresh installation. It does not start its worker during installation.
-Complete any provider or account setup on first use. A successful hook
-test verifies the generated context; automatic
-skill activation must be checked in a new session.
-
 ### Codex pre-commit check
 
 The project registers a `PreToolUse` hook in `.codex/hooks.json`.
@@ -104,9 +72,8 @@ ruff format --check src tests cli experiments
 The hook uses the project virtual environment when available, then
 `uv run --no-sync ruff`, then Ruff on `PATH`. It does not install
 dependencies. Failed checks block the command with exit code 2 and show
-the errors to Codex. Missing Ruff or a hook launch error only warns,
-matching the Claude hook's behavior. This checks working files, as CI
-does, rather than a snapshot of staged files. It does not create a Git
+the errors to Codex. Missing Ruff or a hook launch error only warns.
+This checks working files, as CI does, rather than a snapshot of staged files. It does not create a Git
 hook for commits outside Codex.
 
 In the desktop app, open Settings > Hooks (or `/hooks` in the CLI).
@@ -131,8 +98,8 @@ inspected but never executed by this test.
 
 The `PostToolUse` hook runs `.codex/hooks/post_edit.py` after file edits.
 It runs `ruff_format.py`, `wrap_comments.py`, then `check_line_length.py`,
-in order. The Codex wrapper reuses the repository's wrapping engine at
-`.claude/hooks/wrap_comments.py`. No Claude installation is needed.
+in order. The Codex wrapper uses the repository's wrapping engine at
+`.codex/hooks/wrap_comments_engine.py`. No Claude installation is needed.
 It automatically wraps standalone comments and docstrings to 79 characters.
 Code examples, tables, pragmas, inline comments, and long tokens stay intact.
 The checker reports remaining lines over 79 characters with Ruff E501 and
@@ -151,11 +118,6 @@ then `uv run --no-sync ruff`, then Ruff on `PATH`. Formatter errors warn
 without blocking edits. Review and trust
 "Formatting Python, wrapping comments and checking line lengths"
 in Settings > Hooks after changing the hook or copying it to a server.
-
-[find-skills]: https://github.com/vercel-labs/skills/tree/main/skills/find-skills
-[superpowers]: https://github.com/obra/superpowers
-[claude-mem]: https://github.com/thedotmack/claude-mem
-[data-viz-plots]: https://github.com/Microck/ordinary-claude-skills/tree/main/skills_all/data-viz-plots
 
 `uv sync` installs the local project package in editable mode, so changes under
 `src/` take effect without reinstalling. This also applies after renaming the
@@ -178,6 +140,7 @@ sbatch --job-name=<name> cli/<experiment>/run.sh --real
 # Interactive nodes (SLURM only)
 ./cli/utils/start_interactive_cpu_session.sh
 ./cli/utils/start_interactive_gpu_session.sh
+./cli/utils/start_interactive_agent_session.sh
 
 # Lint, format, test
 uv run ruff check .
@@ -250,19 +213,21 @@ experiments/       # One date-prefixed folder per experiment, plus an index READ
 cli/               # bash/sbatch scripts: per experiment, plus utils/ (setup, data download, interactive nodes)
 notebooks/         # Exploratory notebooks
 data/              # Datasets (gitignored, read-only)
-docs/              # Project guides: datasets (splits, preprocessing), models, hyperparameter_tuning.md
-notes/             # Working notes: ideas/ experiment proposals, read/ paper summaries, writeups/ reports, other/, discussions/ (private)
+docs/              # Project guides: datasets (splits, preprocessing), models, clusters/
+notes/             # Working notes: meetings/ (private), paper/ (final paper results), read/ (paper summaries), writeups/ (proposals, reports), other/
 ```
 
 ## Experiments
 
 Each experiment lives in `experiments/YYYY-MM-DD_<short-name>/` with a `README.md` (setup, results, observations), a
-results notebook, and optionally a `run.py`. Its sbatch scripts go in `cli/<experiment>/`. Start a new folder for each
+read-only `download_wandb.py` (writes W&B CSVs to gitignored `results/wandb/`), a `view_results.ipynb` notebook reading
+those local CSVs, and optionally a `run.py`. Its sbatch scripts go in `cli/<experiment>/`. Start a new folder for each
 new experiment rather than rewriting old ones, and add a brief entry to `experiments/README.md`.
 
-Copy [`experiments/2026-01-01_example/`](experiments/2026-01-01_example) and
-[`cli/2026-01-01_example/`](cli/2026-01-01_example) as a starting point. They are examples only: delete them (and
-their entries in `experiments/README.md`) once you have your own experiments.
+Use the global `design-experiment` skill to plan and scaffold new experiments (or copy
+[`experiments/2026-01-01_example/`](experiments/2026-01-01_example) and
+[`cli/2026-01-01_example/`](cli/2026-01-01_example) manually). The example folders can be deleted (along with their
+entries in `experiments/README.md`) once you have your own experiments.
 
 ## Git Workflow
 
@@ -341,14 +306,17 @@ A worktree is another checkout that shares the same Git repository.
 
 1. **Create `exp/<name>` from `main`.** Name the question or variable,
    such as `exp/lora-rank-sweep`. Keep dates in experiment folder names.
-   Scaffold the experiment and get a clean dev run before the PR merges.
+   Scaffold the experiment, get a clean dev run, and keep results on
+   `exp/<name>`.
 2. **Run the experiment.** For long-running real jobs, validate the
    committed code (on `main` or `exp/<name>`) with real inputs and launch
-   from a clean, unchanged checkout. Obtain approval before expensive GPU
-   runs or large job arrays (`--real`).
-3. **Create `exp/<name>-results` from current `main`.** Add the results
-   notebook and the README's Results and Observations sections in a new
-   PR. Do not reuse the merged experiment branch.
+   from a clean, unchanged checkout. Record the launch commit in the
+   experiment README, and obtain approval before expensive GPU runs or
+   large job arrays (`--real`).
+3. **Record results.** Add the results notebook and the README's Results
+   and Observations sections on `exp/<name>`. Only open a follow-up
+   `exp/<name>-results` branch from current `main` if `exp/<name>` has
+   already merged — do not reuse a merged branch.
 4. **Archive a dead end.** Tag its final commit as `archive/exp/<name>`.
    Preserve the tag remotely when a remote exists. Verify configs, seeds,
    and retained outputs before requesting branch deletion. Do not merge
@@ -391,67 +359,51 @@ and reusable fixtures in `conftest.py`. Do not import one test module
 from another. Use `test_<name>_integration.py` for tests that combine
 modules. Keep those tests independent of network access and real models
 unless a project explicitly defines a separate external test suite.
-If duplicate test filenames require pytest's importlib mode, configure
-that mode before relying on it; the template does not enable it.
 
 Use explicit section names such as `Decision 1` or `Stop Point 1` in
 technical documents. Avoid ambiguous one-letter labels such as `D1` or
 `S1`. Keep established technical abbreviations such as MAE and AUC.
 
-## Example Workflow with Claude Code
+## Example Workflow with AI Agents
 
-A typical loop from idea to results. Conventions (naming, layout, tracking) are in [`AGENTS.md`](AGENTS.md), which
-Claude Code reads automatically.
+A typical loop from idea to results. Conventions (naming, layout, W&B tracking) are in [`AGENTS.md`](AGENTS.md).
 
-1. **Draft the idea.** Ask Claude Code to write a short proposal in `notes/writeups/<short-name>.md`:
-
-   > Draft an experiment idea for `<topic>` in `notes/writeups/`. Check `docs/datasets.md` and `docs/models.md` for the
-   > available data, splits, and models. Include the hypothesis, variables, baselines, metrics, and what result would
-   > change our plans.
-
-   Read and edit it before moving on. This is the cheapest place to catch a bad design.
-
-2. **Scaffold the experiment.** Once you're happy with the idea:
-
-   > Create `experiments/YYYY-MM-DD_<short-name>/` from the idea in `notes/writeups/<short-name>.md`, following the
-   > example experiment. Add `run.py` and the matching sbatch script at `cli/YYYY-MM-DD_<short-name>/run.sh`, and add
-   > an entry to `experiments/README.md`.
-
-3. **Dev run.** Smoke-test locally or on an interactive node with tracking disabled, then submit a dev job:
+1. **Design and scaffold (`design-experiment` skill).** Invoke the global `design-experiment` skill: it reads
+   `docs/datasets.md` and `docs/models.md`, drafts `notes/writeups/YYYY-MM-DD_<short-name>.md` for your approval, and
+   then scaffolds `experiments/YYYY-MM-DD_<short-name>/`, `cli/YYYY-MM-DD_<short-name>/`, and the `experiments/README.md`
+   entry.
+2. **Dev run.** Smoke-test locally or on an interactive node with tracking disabled, then submit a dev job:
 
    ```bash
    uv run python experiments/YYYY-MM-DD_<short-name>/run.py
    sbatch --job-name=<name> cli/YYYY-MM-DD_<short-name>/run.sh
    ```
 
-   Fix problems here, before spending compute on a real run.
-
-4. **Real run.** Once the dev run is clean:
-
-   For long-running jobs, validate the committed code (on `main` or
-   `exp/<name>`) with real inputs and launch from a clean, unchanged
-   checkout. Confirm before launching expensive GPU runs or large job
-   arrays (`--real`).
+   Fix problems here before spending compute on a real run.
+3. **Real run.** Validate the committed code (on `main` or `exp/<name>`) with real inputs, record the launch commit in
+   the experiment README, and confirm before launching expensive GPU runs or large job arrays (`--real`):
 
    ```bash
    sbatch --job-name=<name> cli/YYYY-MM-DD_<short-name>/run.sh --real
    ```
 
-5. **View results.** After the run finishes:
+4. **Download and view results.** Pull run data from W&B into gitignored `results/wandb/`, inspect it in
+   `view_results.ipynb`, and fill in the Results and Observations sections of the experiment's `README.md`:
 
-   > Create a results notebook in `experiments/YYYY-MM-DD_<short-name>/` that loads the outputs of this run and plots
-   > <metrics>. Then fill in the Results and Observations sections of the experiment's `README.md`.
+   ```bash
+   ./cli/YYYY-MM-DD_<short-name>/download_wandb.sh
+   ```
 
 ## Experiment Tracking
 
-Runs are tracked with Weights & Biases by default. `--real` turns it on (`online`); otherwise it is `disabled`. To
-disable it manually:
+Runs are tracked with Weights & Biases (`--real` turns tracking `online`; otherwise it is `disabled`). Full W&B naming,
+grouping, tagging, artifact, and read-back conventions live in [`AGENTS.md`](AGENTS.md). To disable tracking manually:
 
 ```bash
 export WANDB_MODE=disabled
 ```
 
-For hyperparameter tuning, see [`docs/hyperparameter_tuning.md`](docs/hyperparameter_tuning.md).
+For hyperparameter tuning, use the global `hparam-tuning` skill.
 
 ## For AI Agents
 

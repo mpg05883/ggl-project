@@ -1,10 +1,13 @@
-"""Wandb experiment tracking."""
+"""Weights & Biases experiment tracking and read-only run download helpers."""
 
 import logging
 import os
 from argparse import Namespace
+from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
+import pandas as pd
 import wandb
 from dotenv import load_dotenv
 from wandb import Run
@@ -29,10 +32,11 @@ def init_run(
     Args:
         args (Namespace): The script's parsed arguments. All of them are logged
             as the run config.
-        job_type (str): The kind of run (e.g., "forecast" or "evaluate").
-        name (str): The run name (e.g., the model name).
-        group (str | None): Groups the array tasks of one experiment. Defaults
-            to "<experiment>/<track>" from `args`.
+        job_type (str): The kind of run (e.g., "tune", "final_eval"). A
+            matching `job:<job_type>` tag is added automatically.
+        name (str): The run name. Must not contain `:` (use `-` instead).
+        group (str | None): Groups runs of one experiment. Defaults to
+            `<experiment>` from `args`.
         config (dict[str, Any] | None): Additional config values to add to the
             run config. Defaults to None.
         tags (list[str] | None): Tags for filtering runs in the UI. Defaults to
@@ -42,7 +46,16 @@ def init_run(
     Returns:
         Run: The active run, which is a disabled run if tracking is off or
             failed to start.
+
+    Raises:
+        ValueError: If `name` contains `:`, which W&B disallows in artifact
+            names.
     """
+    if ":" in name:
+        raise ValueError(
+            f"W&B run name {name!r} cannot contain ':' (use '-' instead)."
+        )
+
     # If wandb_mode is set to "disabled", return a disabled run
     if getattr(args, "wandb_mode", "disabled") == "disabled":
         os.environ["WANDB_MODE"] = "disabled"
@@ -54,6 +67,11 @@ def init_run(
     if group is None and experiment is not None:
         group = experiment
 
+    merged_tags = list(tags) if tags is not None else []
+    job_tag = f"job:{job_type}"
+    if job_tag not in merged_tags:
+        merged_tags.append(job_tag)
+
     load_dotenv(resolve_dotenv_file())
 
     kwargs: dict[str, Any] = {
@@ -62,7 +80,7 @@ def init_run(
         "name": name,
         "group": group,
         "job_type": job_type,
-        "tags": tags,
+        "tags": merged_tags,
         "config": {**vars(args), **(config or {})},
         "notes": notes,
     }
@@ -100,3 +118,186 @@ def create_slurm_config() -> dict[str, Any]:
         "slurm_array_job_id": array_job_id,
         "slurm_array_task_id": array_task_id,
     }
+
+
+def parse_tags(tags: Iterable[str] | None) -> dict[str, str]:
+    """Parse `key:value` W&B tags into a dictionary.
+
+    Args:
+        tags (Iterable[str] | None): Tag strings from a W&B run. Tags without
+            `:` are ignored.
+
+    Returns:
+        dict[str, str]: Mapping from tag key to tag value.
+    """
+    if not tags:
+        return {}
+    parsed: dict[str, str] = {}
+    for tag in tags:
+        if ":" in tag:
+            key, value = tag.split(":", 1)
+            parsed[key] = value
+    return parsed
+
+
+def fetch_runs(
+    experiment: str,
+    *,
+    job_type: str | None = None,
+    finished_only: bool = True,
+    timeout: int = 60,
+    per_page: int = 200,
+) -> list[Any]:
+    """Query W&B runs for an experiment (read-only).
+
+    Reads `WANDB_ENTITY` and `WANDB_PROJECT` from the environment or `.env`.
+
+    Args:
+        experiment (str): Experiment name stored in `config.experiment`.
+        job_type (str | None): Optional W&B `job_type` filter. Defaults to
+            None.
+        finished_only (bool): If True, return only runs with `state=finished`.
+            Defaults to True.
+        timeout (int): W&B API request timeout in seconds. Defaults to 60.
+        per_page (int): Number of runs fetched per API page. Defaults to 200.
+
+    Returns:
+        list[Any]: Matching W&B run objects.
+
+    Raises:
+        ValueError: If `WANDB_ENTITY` or `WANDB_PROJECT` is not set.
+    """
+    load_dotenv(resolve_dotenv_file())
+    entity = os.environ.get("WANDB_ENTITY")
+    project = os.environ.get("WANDB_PROJECT")
+    if not entity or not project:
+        raise ValueError(
+            "WANDB_ENTITY and WANDB_PROJECT must be set in .env or "
+            "the environment."
+        )
+
+    filters: dict[str, Any] = {"config.experiment": experiment}
+    if job_type is not None:
+        filters["jobType"] = job_type
+    if finished_only:
+        filters["state"] = "finished"
+
+    api = wandb.Api(timeout=timeout)
+    return list(
+        api.runs(f"{entity}/{project}", filters=filters, per_page=per_page)
+    )
+
+
+def runs_table(runs: Iterable[Any]) -> pd.DataFrame:
+    """Build a one-row-per-run DataFrame from W&B runs.
+
+    Flattens each run's config with `pd.json_normalize` and adds standard run
+    metadata (`run_id`, `name`, `group`, `job_type`, `state`, `tags`) plus all
+    non-underscore summary keys.
+
+    Args:
+        runs (Iterable[Any]): W&B run objects (or fakes with matching fields).
+
+    Returns:
+        pd.DataFrame: Table with one row per run.
+    """
+    rows: list[dict[str, Any]] = []
+    for run in runs:
+        raw_config = dict(getattr(run, "config", None) or {})
+        flat_config: dict[str, Any] = {}
+        if raw_config:
+            norm = pd.json_normalize(raw_config, sep=".")
+            flat_config = norm.iloc[0].to_dict()
+
+        raw_summary = dict(getattr(run, "summary", None) or {})
+        summary = {
+            k: v for k, v in raw_summary.items() if not str(k).startswith("_")
+        }
+
+        tags = list(getattr(run, "tags", None) or [])
+        row: dict[str, Any] = {
+            **flat_config,
+            **summary,
+            "run_id": run.id,
+            "name": run.name,
+            "group": getattr(run, "group", None),
+            "job_type": getattr(run, "job_type", None),
+            "state": getattr(run, "state", None),
+            "tags": ",".join(tags),
+        }
+        rows.append(row)
+
+    return pd.DataFrame(rows)
+
+
+def run_history(
+    run: Any,
+    keys: Iterable[str],
+    x_key: str = "epoch",
+) -> pd.DataFrame:
+    """Fetch per-step/per-epoch metric history for one W&B run.
+
+    Fetches each metric in its own `run.history(keys=[x_key, key])` call and
+    outer-merges on `x_key`, because metrics logged at different steps return
+    no rows in a single call. Metrics not logged by the run are skipped.
+
+    Args:
+        run (Any): W&B run object (or fake with `.history(keys=...)`).
+        keys (Iterable[str]): Metric keys to fetch.
+        x_key (str): X-axis column to merge on (e.g., `"epoch"` or `"step"`).
+            Defaults to `"epoch"`.
+
+    Returns:
+        pd.DataFrame: Merged history DataFrame sorted by `x_key`.
+    """
+    merged: pd.DataFrame | None = None
+    for key in keys:
+        df = run.history(keys=[x_key, key])
+        if df is None or df.empty or x_key not in df.columns:
+            continue
+        if key not in df.columns:
+            continue
+        subset = df[[x_key, key]].dropna(subset=[x_key])
+        if subset.empty:
+            continue
+        if merged is None:
+            merged = subset
+        else:
+            merged = pd.merge(merged, subset, on=x_key, how="outer")
+
+    if merged is None:
+        return pd.DataFrame(columns=[x_key])
+    return merged.sort_values(x_key).reset_index(drop=True)
+
+
+def write_csvs(
+    out_dir: str | Path,
+    runs_df: pd.DataFrame,
+    history_df: pd.DataFrame | None = None,
+) -> tuple[Path, Path | None]:
+    """Write downloaded W&B DataFrames to CSV files.
+
+    Args:
+        out_dir (str | Path): Output directory (created if missing).
+        runs_df (pd.DataFrame): One-row-per-run summary DataFrame.
+        history_df (pd.DataFrame | None): Optional per-step/per-epoch history
+            DataFrame. Defaults to None.
+
+    Returns:
+        tuple[Path, Path | None]: Paths to `runs.csv` and optional
+            `history.csv`.
+    """
+    target = Path(out_dir)
+    target.mkdir(parents=True, exist_ok=True)
+
+    runs_path = target / "runs.csv"
+    runs_df.to_csv(runs_path, index=False)
+    print(f"Wrote {len(runs_df)} runs to {runs_path}")
+
+    history_path: Path | None = None
+    if history_df is not None:
+        history_path = target / "history.csv"
+        history_df.to_csv(history_path, index=False)
+        print(f"Wrote {len(history_df)} history rows to {history_path}")
+
+    return runs_path, history_path

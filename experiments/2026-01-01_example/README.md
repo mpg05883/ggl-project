@@ -20,6 +20,11 @@ uv run python experiments/2026-01-01_example/run.py --experiment 2026-01-01_exam
 
 # SLURM job
 sbatch --job-name=example cli/2026-01-01_example/run.sh --real
+
+# Download W&B runs (read-only) to results/wandb/
+./cli/2026-01-01_example/download_wandb.sh
+# Include per-epoch metric history (costs one API call per metric per run):
+./cli/2026-01-01_example/download_wandb.sh --history train_loss
 ```
 
 Pass `--experiment 2026-01-01_example` when running `run.py` directly. Its default is still `2026-01-01_example`, which

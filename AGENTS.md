@@ -42,9 +42,10 @@ from the code.
 
 - Experiments: one `experiments/YYYY-MM-DD_<short-name>/` folder per experiment, with a `README.md` (setup, results,
   observations) and a results notebook. `experiments/README.md` holds only brief descriptions.
-- When writing each experiment's `view_results.ipynb`, download results from Weights & Biases (wandb).
-- Experiment ideas are drafted in `notes/writeups/<short-name>.md` (hypothesis, variables, baselines, metrics, what
-  result would change our plans) and reviewed by the user before any code is scaffolded.
+- Each experiment gets a read-only `download_wandb.py` (with matching `cli/<experiment>/download_wandb.sh`) to
+  download W&B runs into `results/wandb/`; `view_results.ipynb` reads those local CSVs.
+- For designing and scaffolding new experiments, ablations, sweeps, baseline comparisons, or EDA, use the global
+  `design-experiment` skill (drafts `notes/writeups/YYYY-MM-DD_<short-name>.md` for review before scaffolding).
 - Start a new experiment folder instead of rewriting an old one.
 - Bug fixes to old experiments are allowed — make them in another checkout, never inside a checkout with a running job.
 - Reusable code goes in `src/ggl/`; runnable scripts use argparse. TODO: add a `scripts/` dir if the project needs one.
@@ -60,12 +61,33 @@ from the code.
   done, run `uv run ruff format` and `uv run ruff check` on touched files unless a hook already succeeded on those edits.
 - Experiment tracking uses Weights & Biases (`--real` marks an actual, possibly expensive run and turns tracking on;
   otherwise tracking is `disabled`).
-- Before tuning hyperparameters or writing sweep/tuning scripts, read `docs/hyperparameter_tuning.md`.
+
 - Before designing an experiment or writing data-loading, preprocessing or model code, read `docs/datasets.md` (sources,
   splits, preprocessing) and `docs/models.md` (checkpoints, configs). Take splits from there; never re-derive or guess
   them. If a doc is missing, a stub, or doesn't cover what you need, ask the user rather than filling it in.
 - Keep those docs current: when you change a split, preprocessing step or model, update the doc in the same change. They
   should describe what the code does (e.g. name the function that builds each split and its seed), not replace it.
+
+## Weights & Biases conventions
+
+- **Off by default:** Dev and timing runs never log. Confirm with the user before any real run that logs to W&B.
+- **No hard-coded identity:** Project and entity come from `WANDB_PROJECT` / `WANDB_ENTITY` in `.env`.
+- **One group per experiment:** Group = the experiment folder name (`YYYY-MM-DD_<short-name>`). Don't create
+  per-config or per-tuple groups.
+- **Config:** Log the full resolved config with a top-level `experiment` key so runs can be queried with
+  `filters={"config.experiment": ...}`.
+- **Run name:** `<model>_<data>_seed<N>` (adapt with key experiment dimensions). Swept variables not in the name
+  (e.g., `lr`) go in the config and in a tag.
+- **Tags:** Use `key:value` strings (`model:`, `data:`, `seed:`, plus experiment-specific variables like `lr:1e-3`).
+- **`job_type`:** Separate run kinds within a group (`tune`, `best_config`, `final_eval`), each with a matching
+  `job:<type>` tag (`init_run` adds `job:<job_type>` automatically).
+- **Artifacts:** Upload the best checkpoint as a `model` artifact named after the run with alias `best`. Result
+  tables are `results` artifacts.
+- **Artifact and run names:** Never use `:` (not allowed in W&B artifact names). Use `-` as the separator.
+- **Tracking must never kill a job:** Catch W&B errors and fall back to `disabled` mode.
+- **Read-back:** Each experiment gets a read-only `download_wandb.py` (calling `ggl.utils.wandb` helpers) and
+  `cli/<experiment>/download_wandb.sh` that filter on `config.experiment` and write CSVs to gitignored
+  `results/wandb/`. The results notebook reads those CSVs.
 
 ## Git conventions
 
@@ -84,16 +106,6 @@ from the code.
   preserve results, checkpoints, and untracked files.
 - Record configs, seeds, and the code commit so results are reproducible. Full lifecycle, 5-branch cap, and weekly
   review: "Git Workflow" in `README.md`.
-
-## New-experiment checklist
-
-1. Read `docs/datasets.md` and `docs/models.md`, then draft the experiment idea in `notes/writeups/<short-name>.md`
-   using the datasets, splits, and models documented there.
-2. Create `experiments/YYYY-MM-DD_<short-name>/` with a `README.md` and a results notebook; copy the example
-   experiment as a starting point. `run.py` is optional.
-3. Mirror it in `cli/<experiment>/` with sbatch scripts that source `cli/utils/utils.sh`.
-4. Add a brief entry to `experiments/README.md`.
-5. Run it as a dev run first; confirm before launching expensive GPU runs or large job arrays (`--real`).
 
 ## Gotchas
 
