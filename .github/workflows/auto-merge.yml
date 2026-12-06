@@ -1,0 +1,27 @@
+name: auto-merge
+
+# Turn on squash auto-merge for every PR. GitHub then merges it once the
+# required checks in the `protect-main` ruleset pass. Add the
+# `no-auto-merge` label to a PR to opt out.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    # Skip drafts, opted-out PRs, and fork PRs (their token is read-only).
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'no-auto-merge')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge
+        run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}

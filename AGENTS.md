@@ -114,6 +114,8 @@ from the code.
   (`<user>/exp/lora-rank-sweep`).
 - Keep `main` runnable. Change it only through a PR whose `ci` check passes, using a squash merge. Never push directly
   to `main`, and never push to a branch after its PR merges.
+- PRs auto-merge (squash) once `ci` passes, via `.github/workflows/auto-merge.yml`. Add the `no-auto-merge` label
+  to a PR that needs a human look first. Don't merge a PR by hand before `ci` is green.
 - `exp/` branches: create from `main` naming the question or variable (`exp/lora-rank-sweep`, not outcome). Keep
   scaffold, dev run, and results on `exp/<name>` and record the launch commit in the experiment README (only open a
   follow-up branch if `exp/<name>` already merged). Tag dead ends as `archive/exp/<name>` instead of merging.
