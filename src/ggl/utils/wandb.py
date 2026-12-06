@@ -311,7 +311,8 @@ def log_results_table(
 
     Use this for the data behind every plot (e.g., one row per instance with
     its correctness), so figures can be redrawn locally from the download.
-    Never raises: tracking must not kill a job.
+    W&B failures are logged as warnings, never raised: tracking must not
+    kill a job.
 
     Args:
         run (Run): Active run from `init_run`.
@@ -327,7 +328,7 @@ def log_results_table(
 
     Raises:
         ValueError: If `name` contains `:`, which W&B disallows in artifact
-            names.
+            names (a programming error, like in `init_run`).
     """
     if ":" in name:
         raise ValueError(
@@ -362,6 +363,9 @@ def download_results_tables(
     Returns:
         pd.DataFrame: Rows of all runs' tables, with `run_id` and `name`
             columns prepended. Empty if no run logged this table.
+
+    Raises:
+        ValueError: If a table already has a `run_id` or `name` column.
     """
     frames: list[pd.DataFrame] = []
     for run in runs:
@@ -370,6 +374,12 @@ def download_results_tables(
             if artifact.type != "results" or meta.get("table") != name:
                 continue
             df = artifact.get(name).get_dataframe()
+            clash = {"run_id", "name"} & set(df.columns)
+            if clash:
+                raise ValueError(
+                    f"Table {name!r} has reserved column(s) {sorted(clash)}; "
+                    "rename them before logging."
+                )
             df.insert(0, "run_id", run.id)
             df.insert(1, "name", run.name)
             frames.append(df)

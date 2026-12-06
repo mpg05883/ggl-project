@@ -409,7 +409,7 @@ A typical loop from idea to results. Conventions (naming, layout, W&B tracking) 
    `view_results.ipynb`, and fill in the Results and Observations sections of the experiment's `README.md`:
 
    ```bash
-   ./cli/YYYY-MM-DD_<short-name>/download_wandb.sh --tables per_instance_accuracy
+   ./cli/YYYY-MM-DD_<short-name>/download_wandb.sh --tables <table-name>
    ```
 
    Raw result rows are logged with `log_results_table` and land in `results/wandb/tables/<name>.csv`, so figures can

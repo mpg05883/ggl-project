@@ -667,6 +667,18 @@ class TestDownloadResultsTables:
         assert list(out["run_id"]) == ["a", "a", "b"]
         assert list(out["name"]) == ["m-seed0", "m-seed0", "m-seed1"]
 
+    def test_rejects_tables_with_reserved_columns(self):
+        """A table already holding `run_id` or `name` raises `ValueError`."""
+        df = pd.DataFrame({"name": ["x"], "correct": [1]})
+        run = SimpleNamespace(
+            id="a",
+            name="m",
+            logged_artifacts=lambda: [self._artifact("results", "acc", df)],
+        )
+
+        with pytest.raises(ValueError, match="reserved column"):
+            download_results_tables([run], "acc")
+
     def test_handles_missing_metadata_and_empty_result(self):
         """Artifacts without metadata are skipped; no match gives an empty
         frame with the run columns."""

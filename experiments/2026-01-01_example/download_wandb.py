@@ -101,6 +101,8 @@ def main() -> None:
 
     for table in args.tables or []:
         table_df = download_results_tables(runs, table)
+        if table_df.empty:
+            print(f"Warning: no runs logged a results table named {table!r}.")
         table_path = Path(out_dir) / "tables" / f"{table}.csv"
         table_path.parent.mkdir(parents=True, exist_ok=True)
         table_df.to_csv(table_path, index=False)
