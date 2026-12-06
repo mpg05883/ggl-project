@@ -237,7 +237,7 @@ experiments/<experiment>/
 └── results/                    # gitignored kept outputs (never delete)
     ├── checkpoints/
     ├── figures/
-    └── wandb/                  # runs.csv and history.csv from download_wandb.py
+    └── wandb/                  # runs.csv, history.csv, tables/<name>.csv from download_wandb.py
 ```
 
 Use the global `design-experiment` skill (found in
@@ -409,8 +409,11 @@ A typical loop from idea to results. Conventions (naming, layout, W&B tracking) 
    `view_results.ipynb`, and fill in the Results and Observations sections of the experiment's `README.md`:
 
    ```bash
-   ./cli/YYYY-MM-DD_<short-name>/download_wandb.sh
+   ./cli/YYYY-MM-DD_<short-name>/download_wandb.sh --tables <table-name>
    ```
+
+   Raw result rows are logged with `log_results_table` and land in `results/wandb/tables/<name>.csv`, so figures can
+   be restyled without rerunning.
 
 ## Experiment Tracking
 

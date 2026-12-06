@@ -1,12 +1,14 @@
 """Download W&B runs for 2026-01-01_example to local CSVs (read-only)."""
 
 import argparse
+import os
 from pathlib import Path
 
 import pandas as pd
 
 from ggl.utils.path import resolve_results_dir
 from ggl.utils.wandb import (
+    download_results_tables,
     fetch_runs,
     run_history,
     runs_table,
@@ -36,6 +38,15 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         default=None,
         help="Optional metric keys to download per-step/epoch history.",
+    )
+    parser.add_argument(
+        "--tables",
+        nargs="+",
+        default=None,
+        help=(
+            "Names of results tables to download (see log_results_table), "
+            "written to <out-dir>/tables/<name>.csv."
+        ),
     )
     parser.add_argument(
         "--x-key",
@@ -88,6 +99,19 @@ def main() -> None:
         )
 
     write_csvs(out_dir, runs_df, history_df)
+
+    if args.tables:
+        # Keep downloaded artifact files with the other results instead of
+        # in a stray ./artifacts folder.
+        os.environ["WANDB_ARTIFACT_DIR"] = str(Path(out_dir) / "artifacts")
+    for table in args.tables or []:
+        table_df = download_results_tables(runs, table)
+        if table_df.empty:
+            print(f"Warning: no runs logged a results table named {table!r}.")
+        table_path = Path(out_dir) / "tables" / f"{table}.csv"
+        table_path.parent.mkdir(parents=True, exist_ok=True)
+        table_df.to_csv(table_path, index=False)
+        print(f"Wrote {len(table_df)} rows to {table_path}")
 
 
 if __name__ == "__main__":

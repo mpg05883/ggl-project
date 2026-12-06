@@ -8,8 +8,10 @@ import pytest
 
 from ggl.utils.wandb import (
     create_slurm_config,
+    download_results_tables,
     fetch_runs,
     init_run,
+    log_results_table,
     parse_tags,
     run_history,
     runs_table,
@@ -91,6 +93,13 @@ class TestInitRunEnabled:
         )
 
         assert init_calls[0]["project"] == "from-env"
+
+    @pytest.mark.parametrize("mode", ["online", "offline"])
+    def test_passes_wandb_mode_to_wandb(self, init_calls, mode):
+        """`wandb_mode` is passed to `wandb.init`, not only to the config."""
+        init_run(Namespace(wandb_mode=mode), job_type="tune", name="model")
+
+        assert init_calls[0]["mode"] == mode
 
     def test_passes_run_metadata(self, init_calls):
         """The name, job type, group, tags, and notes are passed through."""
@@ -537,6 +546,158 @@ class TestRunHistory:
 
         assert df.empty
         assert list(df.columns) == ["epoch"]
+
+
+class FakeArtifact:
+    """Stand-in for `wandb.Artifact` that records what is added."""
+
+    def __init__(self, name, type, metadata=None):
+        self.name = name
+        self.type = type
+        self.metadata = metadata
+        self.added = {}
+
+    def add(self, obj, name):
+        self.added[name] = obj
+
+
+class FakeTable:
+    """Stand-in for `wandb.Table`."""
+
+    def __init__(self, dataframe):
+        self._df = dataframe
+
+    def get_dataframe(self):
+        return self._df.copy()
+
+
+class TestLogResultsTable:
+    """Tests for `log_results_table`."""
+
+    @pytest.fixture(autouse=True)
+    def fake_wandb_types(self, monkeypatch):
+        monkeypatch.setattr("ggl.utils.wandb.wandb.Artifact", FakeArtifact)
+        monkeypatch.setattr("ggl.utils.wandb.wandb.Table", FakeTable)
+
+    def test_logs_a_results_artifact(self):
+        """The table is added to a `results` artifact and logged."""
+        logged = []
+        run = SimpleNamespace(
+            name="mlp-seed0", id="r1", log_artifact=logged.append
+        )
+        df = pd.DataFrame({"idx": [0, 1], "correct": [1, 0]})
+
+        ok = log_results_table(
+            run, "per_instance_accuracy", df, metadata={"split": "test"}
+        )
+
+        assert ok is True
+        (artifact,) = logged
+        assert artifact.name == "mlp-seed0-per_instance_accuracy"
+        assert artifact.type == "results"
+        assert artifact.metadata == {
+            "split": "test",
+            "table": "per_instance_accuracy",
+        }
+        assert "per_instance_accuracy" in artifact.added
+
+    def test_falls_back_to_run_id_when_unnamed(self):
+        """A run without a name uses its id in the artifact name."""
+        logged = []
+        run = SimpleNamespace(name=None, id="r1", log_artifact=logged.append)
+
+        log_results_table(run, "acc", pd.DataFrame({"a": [1]}))
+
+        assert logged[0].name == "r1-acc"
+
+    def test_skips_disabled_runs(self):
+        """A disabled run logs nothing and reports False."""
+        logged = []
+        run = SimpleNamespace(
+            disabled=True, name="m", id="r1", log_artifact=logged.append
+        )
+
+        assert log_results_table(run, "acc", pd.DataFrame()) is False
+        assert logged == []
+
+    def test_swallows_wandb_errors(self):
+        """A logging failure warns and returns False instead of raising."""
+
+        def boom(artifact):
+            raise RuntimeError("no network")
+
+        run = SimpleNamespace(name="m", id="r1", log_artifact=boom)
+
+        assert log_results_table(run, "acc", pd.DataFrame()) is False
+
+    def test_rejects_colon_in_table_name(self):
+        """Table names containing `:` raise `ValueError`."""
+        run = SimpleNamespace(name="m", id="r1", log_artifact=lambda a: None)
+
+        with pytest.raises(ValueError, match="cannot contain ':'"):
+            log_results_table(run, "bad:name", pd.DataFrame())
+
+
+class TestDownloadResultsTables:
+    """Tests for `download_results_tables`."""
+
+    @staticmethod
+    def _artifact(type_, table, df):
+        return SimpleNamespace(
+            type=type_,
+            metadata={"table": table},
+            get=lambda name: FakeTable(df),
+        )
+
+    def test_concats_matching_tables_with_run_columns(self):
+        """Only matching `results` artifacts are kept, tagged by run."""
+        df1 = pd.DataFrame({"idx": [0, 1], "correct": [1, 0]})
+        df2 = pd.DataFrame({"idx": [0], "correct": [1]})
+        run1 = SimpleNamespace(
+            id="a",
+            name="m-seed0",
+            logged_artifacts=lambda: [
+                self._artifact("results", "acc", df1),
+                self._artifact("results", "other", df2),
+                self._artifact("model", "acc", df2),
+            ],
+        )
+        run2 = SimpleNamespace(
+            id="b",
+            name="m-seed1",
+            logged_artifacts=lambda: [self._artifact("results", "acc", df2)],
+        )
+
+        out = download_results_tables([run1, run2], "acc")
+
+        assert list(out.columns) == ["run_id", "name", "idx", "correct"]
+        assert list(out["run_id"]) == ["a", "a", "b"]
+        assert list(out["name"]) == ["m-seed0", "m-seed0", "m-seed1"]
+
+    def test_rejects_tables_with_reserved_columns(self):
+        """A table already holding `run_id` or `name` raises `ValueError`."""
+        df = pd.DataFrame({"name": ["x"], "correct": [1]})
+        run = SimpleNamespace(
+            id="a",
+            name="m",
+            logged_artifacts=lambda: [self._artifact("results", "acc", df)],
+        )
+
+        with pytest.raises(ValueError, match="reserved column"):
+            download_results_tables([run], "acc")
+
+    def test_handles_missing_metadata_and_empty_result(self):
+        """Artifacts without metadata are skipped; no match gives an empty
+        frame with the run columns."""
+        bare = SimpleNamespace(type="results", metadata=None)
+        run = SimpleNamespace(
+            id="a", name="m", logged_artifacts=lambda: [bare]
+        )
+
+        out = download_results_tables([run], "acc")
+
+        assert out.empty
+        assert list(out.columns) == ["run_id", "name"]
 
 
 class TestWriteCsvs:

@@ -9,6 +9,8 @@ End-to-end sanity check of the project setup: fit a one-layer linear network to 
 - Model: `LinearRegressor`, a single `nn.Linear(1, 1)` layer trained with MSE loss and SGD (`--lr 0.1`).
 - Training: 50 epochs, batch size 32, CPU, seed 42 (`--epochs`, `--batch-size`, `--seed`). `deterministic=True`, so
   a given seed reproduces the run.
+- Hardware: CPU only, local machine (no GPU). For real experiments, record GPU type and count, node type, and
+  partition from the actual allocation.
 - W&B: `--wandb-mode` is `disabled` by default. When it is on, the run logs the results and uploads the final checkpoint as
   a `model` artifact (saved through a temporary directory).
 
@@ -25,6 +27,8 @@ sbatch --job-name=example cli/2026-01-01_example/run.sh --real
 ./cli/2026-01-01_example/download_wandb.sh
 # Include per-epoch metric history (costs one API call per metric per run):
 ./cli/2026-01-01_example/download_wandb.sh --history train_loss
+# Download the per-sample table logged by run.py (needs a --real run):
+./cli/2026-01-01_example/download_wandb.sh --tables per_sample_error
 ```
 
 Pass `--experiment 2026-01-01_example` when running `run.py` directly. Its default is still `2026-01-01_example`, which
@@ -39,6 +43,7 @@ would write the results to a different folder. `run.sh` passes it for you. `--re
 | `results/checkpoints/model.ckpt` | Final Lightning checkpoint |
 | `results/figures/losses.png` | Loss curve, saved by `view_results.ipynb` |
 | `results/wandb/runs.csv` | Downloaded W&B run table from `download_wandb.py` |
+| `results/wandb/tables/per_sample_error.csv` | Per-sample x, y, prediction, and squared error (W&B `results` table) |
 
 ## Results
 
