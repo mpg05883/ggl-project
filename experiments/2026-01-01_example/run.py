@@ -20,7 +20,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from ggl.utils.path import resolve_results_dir
-from ggl.utils.wandb import create_slurm_config, init_run
+from ggl.utils.wandb import create_slurm_config, init_run, log_results_table
 
 
 def build_dummy_dataset(
@@ -210,6 +210,21 @@ def main(args: argparse.Namespace) -> None:
 
     if not run.disabled:
         run.log(results)
+        with torch.no_grad():
+            x, y = dataset.tensors
+            prediction = model(x)
+        per_sample = pd.DataFrame(
+            {
+                "idx": range(len(x)),
+                "x": x.squeeze(1).tolist(),
+                "y": y.squeeze(1).tolist(),
+                "prediction": prediction.squeeze(1).tolist(),
+            }
+        )
+        per_sample["squared_error"] = (
+            per_sample["y"] - per_sample["prediction"]
+        ) ** 2
+        log_results_table(run, "per_sample_error", per_sample)
         with tempfile.TemporaryDirectory() as tmp_dir:
             checkpoint_path = Path(tmp_dir) / "model.ckpt"
             trainer.save_checkpoint(checkpoint_path)

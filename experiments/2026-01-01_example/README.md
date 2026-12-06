@@ -27,6 +27,8 @@ sbatch --job-name=example cli/2026-01-01_example/run.sh --real
 ./cli/2026-01-01_example/download_wandb.sh
 # Include per-epoch metric history (costs one API call per metric per run):
 ./cli/2026-01-01_example/download_wandb.sh --history train_loss
+# Download the per-sample table logged by run.py (needs a --real run):
+./cli/2026-01-01_example/download_wandb.sh --tables per_sample_error
 ```
 
 Pass `--experiment 2026-01-01_example` when running `run.py` directly. Its default is still `2026-01-01_example`, which
@@ -41,6 +43,7 @@ would write the results to a different folder. `run.sh` passes it for you. `--re
 | `results/checkpoints/model.ckpt` | Final Lightning checkpoint |
 | `results/figures/losses.png` | Loss curve, saved by `view_results.ipynb` |
 | `results/wandb/runs.csv` | Downloaded W&B run table from `download_wandb.py` |
+| `results/wandb/tables/per_sample_error.csv` | Per-sample x, y, prediction, and squared error (W&B `results` table) |
 
 ## Results
 
