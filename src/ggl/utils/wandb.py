@@ -300,6 +300,84 @@ def run_history(
     return merged.sort_values(x_key).reset_index(drop=True)
 
 
+def log_results_table(
+    run: Run,
+    name: str,
+    df: pd.DataFrame,
+    *,
+    metadata: dict[str, Any] | None = None,
+) -> bool:
+    """Log raw result rows to W&B as a `results` artifact holding a table.
+
+    Use this for the data behind every plot (e.g., one row per instance with
+    its correctness), so figures can be redrawn locally from the download.
+    Never raises: tracking must not kill a job.
+
+    Args:
+        run (Run): Active run from `init_run`.
+        name (str): Table name describing its content (e.g.,
+            `per_instance_accuracy`). Must not contain `:`.
+        df (pd.DataFrame): Raw rows to save.
+        metadata (dict[str, Any] | None): Extra artifact metadata. Defaults to
+            None.
+
+    Returns:
+        bool: True if the artifact was logged, False if tracking is disabled
+            or logging failed.
+
+    Raises:
+        ValueError: If `name` contains `:`, which W&B disallows in artifact
+            names.
+    """
+    if ":" in name:
+        raise ValueError(
+            f"Table name {name!r} cannot contain ':' (use '-' instead)."
+        )
+    if getattr(run, "disabled", False):
+        return False
+    try:
+        artifact = wandb.Artifact(
+            name=f"{run.name or run.id}-{name}",
+            type="results",
+            metadata={**(metadata or {}), "table": name},
+        )
+        artifact.add(wandb.Table(dataframe=df), name)
+        run.log_artifact(artifact)
+    except Exception as e:  # noqa: BLE001 - never let tracking kill a job
+        logger.warning(f"Could not log results table {name!r} ({e})")
+        return False
+    return True
+
+
+def download_results_tables(
+    runs: Iterable[Any],
+    name: str,
+) -> pd.DataFrame:
+    """Download a results table logged by `log_results_table` for each run.
+
+    Args:
+        runs (Iterable[Any]): W&B run objects from `fetch_runs`.
+        name (str): Table name passed to `log_results_table`.
+
+    Returns:
+        pd.DataFrame: Rows of all runs' tables, with `run_id` and `name`
+            columns prepended. Empty if no run logged this table.
+    """
+    frames: list[pd.DataFrame] = []
+    for run in runs:
+        for artifact in run.logged_artifacts():
+            meta = getattr(artifact, "metadata", None) or {}
+            if artifact.type != "results" or meta.get("table") != name:
+                continue
+            df = artifact.get(name).get_dataframe()
+            df.insert(0, "run_id", run.id)
+            df.insert(1, "name", run.name)
+            frames.append(df)
+    if not frames:
+        return pd.DataFrame(columns=["run_id", "name"])
+    return pd.concat(frames, ignore_index=True)
+
+
 def write_csvs(
     out_dir: str | Path,
     runs_df: pd.DataFrame,

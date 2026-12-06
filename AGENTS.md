@@ -84,11 +84,17 @@ from the code.
   `job:<type>` tag (`init_run` adds `job:<job_type>` automatically).
 - **Artifacts:** Upload the best checkpoint as a `model` artifact named after the run with alias `best`. Result
   tables are `results` artifacts.
+- **Save raw results:** Whenever an experiment produces results, log the underlying data (one row per
+  instance/example, plus keys like model, seed, split) with `log_results_table`, not just summary metrics. Plots must
+  be reproducible from the downloaded tables alone. Name tables by content (`per_instance_accuracy`). Never log only
+  aggregates.
 - **Artifact and run names:** Never use `:` (not allowed in W&B artifact names). Use `-` as the separator.
 - **Tracking must never kill a job:** Catch W&B errors and fall back to `disabled` mode.
 - **Read-back:** Each experiment gets a read-only `download_wandb.py` (calling `ggl.utils.wandb` helpers) and
   `cli/<experiment>/download_wandb.sh` that filter on `config.experiment` and write CSVs to gitignored
-  `results/wandb/`. The results notebook reads those CSVs.
+  `results/wandb/`. The results notebook reads those CSVs. `download_wandb.py` must download every table the
+  experiment logs (`--tables <name>`, written to `results/wandb/tables/<name>.csv`), and the notebook plots from those
+  CSVs only.
 
 ## Git conventions
 

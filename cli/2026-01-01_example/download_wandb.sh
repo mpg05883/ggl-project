@@ -7,6 +7,7 @@
 # Usage from the project's root directory:
 #   ./cli/2026-01-01_example/download_wandb.sh
 #   ./cli/2026-01-01_example/download_wandb.sh --history train_loss
+#   ./cli/2026-01-01_example/download_wandb.sh --tables per_instance_accuracy
 
 set -e
 
