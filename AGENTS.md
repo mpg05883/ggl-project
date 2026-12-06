@@ -35,6 +35,7 @@ from the code.
 ## Cluster rules
 
 - Don't run heavy compute on login nodes; use `sbatch` or the interactive launchers in `cli/utils/`.
+- Submit dev runs to the `gpu_devel` partition for GPU dev jobs and the `devel` partition for CPU dev jobs.
 - **Keep hardware consistent:** Default to the same GPU type (and similar node setup) as earlier runs in the same
   experiment, and as recent experiments you want to compare against. This is a preference, not a hard rule. If you
   must deviate (queue wait, memory needs), pick the closest alternative and tell the user. Never mix GPU types within
