@@ -94,6 +94,13 @@ class TestInitRunEnabled:
 
         assert init_calls[0]["project"] == "from-env"
 
+    @pytest.mark.parametrize("mode", ["online", "offline"])
+    def test_passes_wandb_mode_to_wandb(self, init_calls, mode):
+        """`wandb_mode` is passed to `wandb.init`, not only to the config."""
+        init_run(Namespace(wandb_mode=mode), job_type="tune", name="model")
+
+        assert init_calls[0]["mode"] == mode
+
     def test_passes_run_metadata(self, init_calls):
         """The name, job type, group, tags, and notes are passed through."""
         init_run(

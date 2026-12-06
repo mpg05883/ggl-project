@@ -105,6 +105,7 @@ def init_run(
     load_dotenv(resolve_dotenv_file())
 
     kwargs: dict[str, Any] = {
+        "mode": args_dict["wandb_mode"],
         "project": os.environ.get("WANDB_PROJECT"),
         "entity": os.environ.get("WANDB_ENTITY"),
         "name": name,
