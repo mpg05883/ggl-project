@@ -356,7 +356,12 @@ repository. Template files alone do not configure GitHub settings.
    Or import the template's ruleset: run `gh api repos/OWNER/REPO/rulesets --method POST
    --input .github/rulesets/protect-main.json`. `/init-project` offers to run it.
    GitHub does not copy rulesets from a template.
-3. Confirm that **Actions** shows the `ci` check on a test PR. Verify the
+3. Enable **Allow auto-merge** in the same settings page (`/init-project` does this). The
+   `auto-merge` workflow then turns on squash auto-merge for every new PR, so GitHub merges it
+   as soon as the required `ci` check passes. Without the ruleset's required check, auto-merge
+   has nothing to wait for and the workflow step fails. Add the `no-auto-merge` label to a PR to
+   opt out.
+4. Confirm that **Actions** shows the `ci` check on a test PR. Verify the
    repository's merge settings and required checks before merging.
 
 Ruleset availability depends on the GitHub plan and repository visibility.
