@@ -35,6 +35,16 @@ from the code.
 ## Cluster rules
 
 - Don't run heavy compute on login nodes; use `sbatch` or the interactive launchers in `cli/utils/`.
+- **Keep hardware consistent:** Default to the same GPU type (and similar node setup) as earlier runs in the same
+  experiment, and as recent experiments you want to compare against. This is a preference, not a hard rule. If you
+  must deviate (queue wait, memory needs), pick the closest alternative and tell the user. Never mix GPU types within
+  a single comparison (e.g., one sweep) without telling the user. The only exception is dev jobs on `gpu_devel`,
+  which may use any GPU.
+- **Record hardware:** Every experiment README has a "Hardware" line under Setup: GPU type and count, CPU/node type,
+  and partition (take them from the job's actual allocation, not from what was requested). For W&B-logged runs, read
+  `wandb.Api().run("<entity>/<project>/<run_id>").metadata` (keys `gpu`, `gpu_count`, `cpu["model"]`,
+  `slurm["job_partition"]`, `host`); otherwise use `nvidia-smi` and `scontrol show job`. Before launching a real run,
+  read the Hardware lines of earlier experiments and match them.
 - Cluster-specific setup (SLURM conventions, storage paths, module/env quirks) lives in `docs/clusters/<name>.md`.
   Before submitting or configuring any job, read the file for the cluster you're on (e.g. `docs/clusters/<name>.md`).
 

@@ -9,6 +9,8 @@ End-to-end sanity check of the project setup: fit a one-layer linear network to 
 - Model: `LinearRegressor`, a single `nn.Linear(1, 1)` layer trained with MSE loss and SGD (`--lr 0.1`).
 - Training: 50 epochs, batch size 32, CPU, seed 42 (`--epochs`, `--batch-size`, `--seed`). `deterministic=True`, so
   a given seed reproduces the run.
+- Hardware: CPU only, local machine (no GPU). For real experiments, record GPU type and count, node type, and
+  partition from the actual allocation.
 - W&B: `--wandb-mode` is `disabled` by default. When it is on, the run logs the results and uploads the final checkpoint as
   a `model` artifact (saved through a temporary directory).
 
