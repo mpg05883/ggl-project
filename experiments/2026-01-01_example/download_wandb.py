@@ -1,6 +1,7 @@
 """Download W&B runs for 2026-01-01_example to local CSVs (read-only)."""
 
 import argparse
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -99,6 +100,10 @@ def main() -> None:
 
     write_csvs(out_dir, runs_df, history_df)
 
+    if args.tables:
+        # Keep downloaded artifact files with the other results instead of
+        # in a stray ./artifacts folder.
+        os.environ["WANDB_ARTIFACT_DIR"] = str(Path(out_dir) / "artifacts")
     for table in args.tables or []:
         table_df = download_results_tables(runs, table)
         if table_df.empty:
