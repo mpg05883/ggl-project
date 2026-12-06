@@ -81,7 +81,7 @@ Project overview. They do not count as TODOs to fill in.
      If the remote or badge access is unavailable, report what is pending.
 
 7. Ask the user for authorization to change repository settings. If they agree, enable squash/auto-merge and
-   auto-delete branches with `gh repo edit --enable-auto-merge --enable-squash-merge --delete-branch-on-merge`, and
+   auto-delete branches with `gh repo edit --enable-auto-merge --enable-squash-merge --enable-merge-commit=false --enable-rebase-merge=false --delete-branch-on-merge`, and
    apply the `main` ruleset with
    `gh api repos/OWNER/REPO/rulesets --method POST --input .github/rulesets/protect-main.json`. Resolve OWNER/REPO as
    in step 6. Report the ruleset id, or the exact error. If they decline, or the plan does not support rulesets, say
